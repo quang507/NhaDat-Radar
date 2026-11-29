@@ -488,6 +488,13 @@ async function sanKhachMoiGioi({ groupId, senderId, senderName, text }) {
     console.log(`  (đang giờ nghỉ đêm 22h-7h, tạm giữ câu mời, không tự nhắn)`);
   }
 
+  // Nếu bot đã tự gửi thành công tin nhắn riêng cho môi giới -> không cần gửi thẻ làm phiền admin nữa
+  if (daGui) {
+    lichSuTheMG.push(nowMs);
+    console.log(`  ✓ Đã tự gửi tin hợp tác cho ${senderName || senderId} (bỏ qua gửi thẻ admin)`);
+    return;
+  }
+
   const theAdmin = soanTheMoiGioi({
     senderName,
     tenNhom: nhomInfo?.ten,
