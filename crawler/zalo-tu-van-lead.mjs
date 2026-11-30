@@ -406,21 +406,29 @@ export function quyetDinh({ h, pl, cung, facts, luc, tuDong, cuaSoMoi = false, d
   const isEn = pl?.ngon_ngu === "en";
 
   let tuTraLoi = null, laChao = false;
+  // Số tin khách đã từng nhắn
+  const soTinKhach = (h.tin || []).filter((t) => t.vai === "khach").length;
+  const daCoTuongTac = (h.tin || []).length > 1;
+
   if (!nguoi && tuDong) {
     if (!canNguoi) {
       if (pl.y_dinh === "hoi_thong_tin") tuTraLoi = soanTraLoiTuFacts(pl.hoi_ve, facts, isEn);
-      else if (!h.da_chao && (pl.y_dinh === "chao_hoi" || pl.y_dinh === "tim_phong")) { tuTraLoi = cauChao(isEn, facts); laChao = true; }
+      // Chỉ chào khi thật sự là tin mở đầu và khách có ý chào hỏi, không tự ý chào khi khách đang trao đổi dở dang
+      else if (!h.da_chao && !daCoTuongTac && soTinKhach <= 1 && pl.y_dinh === "chao_hoi") {
+        tuTraLoi = cauChao(isEn, facts);
+        laChao = true;
+      }
     } else if (["cuoc_goi", "sticker", "giong_noi"].includes(kieu)) {
       if (kieu === "cuoc_goi" && !h.da_chao_cuoc_goi) {
         tuTraLoi = cauPhanHoiPhiNgonNgu({ kieu, facts, isEn });
         h.da_chao_cuoc_goi = true;
-      } else if (kieu === "sticker" && !h.da_chao) {
+      } else if (kieu === "sticker" && !h.da_chao && !daCoTuongTac) {
         tuTraLoi = cauPhanHoiPhiNgonNgu({ kieu, facts, isEn });
         laChao = true;
       } else if (kieu === "giong_noi") {
         tuTraLoi = cauPhanHoiPhiNgonNgu({ kieu, facts, isEn });
       }
-    } else if (!h.da_chao && kieu === "chu" && (pl?.y_dinh === "chao_hoi" || pl?.y_dinh === "tim_phong")) {
+    } else if (!h.da_chao && !daCoTuongTac && soTinKhach <= 1 && kieu === "chu" && pl?.y_dinh === "chao_hoi") {
       tuTraLoi = cauChao(isEn, facts);
       laChao = true;
     }
