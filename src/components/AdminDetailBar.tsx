@@ -10,6 +10,7 @@ export default function AdminDetailBar({ id, status, isRoHang }: { id: string; s
   const [goc, setGoc] = useState<{
     partner: string;
     source_post_id: string | null;
+    ma_toa: string | null;
     exact_address: string | null;
     unit_code: string | null;
     commission: string | null;
@@ -63,8 +64,8 @@ export default function AdminDetailBar({ id, status, isRoHang }: { id: string; s
             </a>
           )}
           {goc.partner === "hifriendz" && (
-            <a href={linkGocHifriendz(goc.source_post_id)} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-600 underline">
-              Mở trên hifriendz.com ↗
+            <a href={linkGocHifriendz(goc.ma_toa)} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-600 underline">
+              Mở trên agent.hifriendz.com ↗
             </a>
           )}
           {goc.source_post_id && <span className="font-mono text-[var(--ink-soft)]">id: {goc.source_post_id}</span>}

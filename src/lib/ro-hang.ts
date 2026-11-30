@@ -95,11 +95,15 @@ export function linkGocEvohome(sourcePostId: string | null | undefined) {
   return mau.replace("{id}", encodeURIComponent(sourcePostId));
 }
 
-/** Link mở phòng gốc trên hifriendz.com (2/10, chỉ admin thấy) - trang công khai /phong/<mã tin LST-...> */
-export function linkGocHifriendz(sourcePostId: string | null | undefined) {
-  return sourcePostId && /^LST-[\w-]+$/.test(sourcePostId)
-    ? `https://hifriendz.com/phong/${sourcePostId}`
-    : "https://hifriendz.com/tim-kiem";
+/**
+ * Link mở toà gốc trên agent.hifriendz.com (30/11, chỉ admin thấy, cần đăng nhập tài khoản CTV).
+ * Trang CTV không có đường dẫn riêng cho từng phòng (/phong/LST-... ra 404), chỉ mở được ngăn kéo của TOÀ
+ * bằng ?drawer=<"Mã toà HiFriendz" trong listing_ro_hang.raw.specs>; thiếu mã toà thì về trang chủ CTV.
+ */
+export function linkGocHifriendz(maToa: string | null | undefined) {
+  return maToa && /^[\w-]+$/.test(maToa)
+    ? `https://agent.hifriendz.com/?drawer=${maToa}`
+    : "https://agent.hifriendz.com/";
 }
 
 /**

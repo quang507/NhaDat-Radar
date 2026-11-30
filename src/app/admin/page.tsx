@@ -201,14 +201,14 @@ export default async function AdminPage({
             {traListings.map((t) => {
               const p = traP.get(t.id);
               const partner = p?.partner || t.source_site || "";   // 26/10: source_site rổ hàng = "radar", đối tác thật ở listing_ro_hang.partner
+              const specs = (p?.raw as { specs?: Record<string, string> } | null)?.specs;
+              const maToa = specs?.["Mã toà HiFriendz"];
               const linkGoc =
                 partner === "hifriendz"
-                  ? linkGocHifriendz(t.source_post_id)
+                  ? linkGocHifriendz(maToa)
                   : partner === "evohome"
                   ? linkGocEvohome(t.source_post_id)
                   : null;
-              const specs = (p?.raw as { specs?: Record<string, string> } | null)?.specs;
-              const maToa = specs?.["Mã toà HiFriendz"];
 
               return (
                 <div

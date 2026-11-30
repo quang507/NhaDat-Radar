@@ -93,7 +93,9 @@ export async function getAdminListingOrigin(id: string) {
     ]);
     const raw = (p?.raw || {}) as Record<string, unknown>;
     const phone = (raw.chu_nha_phone || raw.contact_real) ? String(raw.chu_nha_phone || raw.contact_real) : null;
+    const maToa = (raw.specs as Record<string, unknown> | undefined)?.["Mã toà HiFriendz"];
     return {
+      ma_toa: typeof maToa === 'string' ? maToa : null,   // 30/11: để mở đúng toà trên agent.hifriendz.com
       partner: p?.partner || '',
       source_post_id: l?.source_post_id ?? null,
       exact_address: p?.exact_address ?? null,
