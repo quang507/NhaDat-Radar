@@ -34,6 +34,13 @@ const nhaBan = (quan: string, nhan?: string) => ({
   href: areaPath("ban", "Hồ Chí Minh", quan, "nha"),
 });
 
+const nhaThue = (quan: string, nhan?: string) => ({
+  nhan: nhan ?? `Nhà cho thuê ${quan.replace(/^Quận /, "Q. ")}`,
+  href: areaPath("cho_thue", "Hồ Chí Minh", quan, "nha"),
+});
+
+const bai = (slug: string, nhan: string) => ({ nhan, href: `/tin-tuc/${slug}` });
+
 const baoCao = (slugQuan: string, nhan: string) => ({
   nhan,
   href: `/tin-tuc/gia-thue-phong-tro-${slugQuan}`,
@@ -48,7 +55,217 @@ export const CATEGORIES: { id: ArticleCategory | "all"; name: string }[] = [
 ];
 
 export const BAI_VIET: BaiViet[] = [
-  // --- BÀI VIẾT MỚI THÁNG 11/2026: PCCC & CẨM NANG THUÊ PHÒNG ---
+  // --- BÀI VIẾT MỚI THÁNG 12/2026: THUÊ NHÀ NGUYÊN CĂN THEO QUẬN & ĐĂNG KÝ TẠM TRÚ ---
+  // Hai bài theo quận nhắm đúng cụm từ khoá đang đứng vị trí 11-16 trên Google (Search Console 3 tháng tới 30/11/2026:
+  // "cho thuê nhà quận 4", "thuê nhà quận 4", "thuê nhà bình tân") và dẫn link về trang khu vực tương ứng.
+  // Số liệu giá lấy từ kho tin đang đăng ngày 2/12/2026; khi sửa bài nhớ đối chiếu lại và đổi ngày trong bài.
+  {
+    slug: "thue-nha-nguyen-can-quan-4-gia-va-kinh-nghiem",
+    tieuDe: "Thuê nhà nguyên căn Quận 4: giá thực tế và 6 điều nên kiểm tra",
+    moTa: "Giá thuê nhà nguyên căn, căn hộ, phòng trọ Quận 4 theo tin đang đăng tháng 12/2026, cách chọn khu theo trục đường và 6 điều cần kiểm tra trước khi cọc.",
+    ngay: "2026-12-02",
+    category: "thue_nha",
+    categoryName: "Cẩm nang thuê phòng",
+    readTime: "6 phút",
+    featured: true,
+    coverImage: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=800&auto=format&fit=crop&q=80",
+    muc: [
+      {
+        h2: "Giá thuê nhà Quận 4 tháng 12/2026",
+        doan: [
+          "Ngày 2/12/2026 Radar có 112 tin cho thuê tại Quận 4: 53 phòng trọ, 51 căn hộ, 5 nhà nguyên căn và 3 mặt bằng. Nhà nguyên căn ít nhất trong các loại, vì quận chỉ rộng khoảng 4 km² và phần lớn nhà nằm trong hẻm nhỏ.",
+          "Ba trong năm căn nhà đang đăng có giá 6 đến 7 triệu đồng một tháng, diện tích 28 đến 31 m², có 2 hoặc 3 phòng ngủ. Một căn 80 m² ở phường Xóm Chiếu giá 15 triệu, và một căn mặt tiền 100 m² giá 55 triệu.",
+          "Để so sánh: phòng trọ Quận 4 có giá trung vị 6,3 triệu (một nửa số phòng nằm trong khoảng 5,2 đến 7,3 triệu, diện tích trung vị 25 m²). Căn hộ có giá trung vị 13 triệu, phổ biến từ 8,7 đến 18,5 triệu cho khoảng 50 m². Tức là với 6 đến 7 triệu bạn thuê được cả một căn nhà hẻm nhỏ, ngang tiền một phòng trọ loại khá.",
+        ],
+        lienKet: [
+          nhaThue("Quận 4", "Xem nhà cho thuê Quận 4 đang trống"),
+          tro("Quận 4"),
+          baoCao("quan-4", "Báo cáo giá thuê Quận 4 cập nhật hằng ngày"),
+        ],
+      },
+      {
+        h2: "Chọn khu theo trục đường",
+        doan: [
+          "Quận 4 nằm giữa sông Sài Gòn, kênh Bến Nghé và kênh Tẻ, nên đi đâu cũng phải qua cầu. Chọn nhà gần cây cầu bạn đi mỗi ngày sẽ tiết kiệm thời gian hơn là chọn theo tên phường.",
+        ],
+        ds: [
+          "Bến Vân Đồn, Hoàng Diệu, Khánh Hội: sát Quận 1, qua cầu Khánh Hội, Calmette hoặc Ông Lãnh là tới trung tâm. Khu này nhiều chung cư, nhà nguyên căn hiếm và giá cao.",
+          "Tôn Đản, Đoàn Văn Bơ, Xóm Chiếu, Tôn Thất Thuyết: khu dân cư lâu đời, hẻm nhỏ, nhà diện tích bé và giá mềm hơn. Chợ và hàng ăn dày, phố ẩm thực Vĩnh Khánh ở ngay gần.",
+          "Nguyễn Tất Thành về phía cầu Tân Thuận và cầu Kênh Tẻ: tiện cho người làm ở Quận 7. Giờ cao điểm hai đầu cầu thường đông, nên đi thử một lần vào giờ tan tầm trước khi quyết định.",
+        ],
+        lienKet: [nhaThue("Quận 7"), nhaThue("Quận 8")],
+      },
+      {
+        h2: "6 điều nên kiểm tra trước khi cọc nhà hẻm Quận 4",
+        ds: [
+          "Bề rộng hẻm: xe máy hai chiều có tránh nhau được không, xe ba gác chở đồ có vào tới cửa không. Nhà trong hẻm dưới 2 mét thì chuyển tủ lạnh, máy giặt phải khiêng tay.",
+          "Chỗ để xe: nhà 28 đến 31 m² thường chỉ dựng được 2 xe máy ở tầng trệt. Ở ba, bốn người thì hỏi trước có bãi gửi xe gần đó không và giá bao nhiêu.",
+          "Ngập: nhà ven kênh và hẻm trũng có thể ngập khi triều cường vào các tháng cuối năm. Hỏi hàng xóm, và nhìn vệt nước ở chân tường tầng trệt.",
+          "Đồng hồ điện, nước: nhà nguyên căn nên có đồng hồ riêng đứng tên chủ nhà và tính theo giá nhà nước. Chụp chỉ số ngày nhận nhà.",
+          "Người cho thuê có đúng là chủ nhà không: xin xem giấy chứng nhận và căn cước, tên phải khớp. Người thuê lại rồi cho thuê tiếp thì phải có văn bản đồng ý của chủ nhà.",
+          "Tạm trú và mục đích sử dụng: hỏi rõ chủ nhà có xác nhận cho đăng ký tạm trú không, và nếu bạn định bán hàng tại nhà thì hợp đồng phải ghi được phép kinh doanh.",
+        ],
+        lienKet: [
+          bai("nhung-dieu-khoan-bay-trong-hop-dong-thue-phong-tro", "Điều khoản dễ mất tiền trong hợp đồng thuê"),
+          bai("dang-ky-tam-tru-khi-thue-tro-vneid", "Cách đăng ký tạm trú trên VNeID"),
+        ],
+      },
+      {
+        h2: "Nên thuê nguyên căn, căn hộ hay phòng trọ?",
+        doan: [
+          "Nhóm ba người thuê căn nhà 7 triệu thì mỗi người trả khoảng 2,3 triệu tiền nhà, thấp hơn nhiều so với phòng trọ trung vị 6,3 triệu, lại có bếp và chỗ phơi đồ riêng. Đổi lại, cả nhóm tự lo điện, nước, internet, tự sửa chữa vặt, và thường phải cọc hai tháng.",
+          "Người ở một mình hoặc hay đi công tác thì phòng trọ hoặc căn hộ dịch vụ hợp hơn: có người quản lý, có bảo vệ, dọn vào ở ngay. Gia đình có con nhỏ nên ưu tiên nhà gần trường và hẻm đủ rộng cho xe đưa đón.",
+          "Nếu chưa thấy căn ưng ý trong danh sách, bạn nhắn Zalo cho Radar tầm giá và trục đường muốn ở. Kho tin Quận 4 đổi mỗi ngày nên có căn mới sẽ được báo lại.",
+        ],
+        lienKet: [
+          bai("checklist-xem-phong-tro", "Checklist xem phòng trong 15 phút"),
+          bai("kinh-nghiem-o-ghep-tim-ban-cung-phong-tphcm", "Kinh nghiệm ở ghép và chia tiền"),
+        ],
+      },
+    ],
+  },
+  {
+    slug: "thue-nha-nguyen-can-binh-tan-gia-va-kinh-nghiem",
+    tieuDe: "Thuê nhà nguyên căn Bình Tân: giá, phường nào hợp, lưu ý hợp đồng",
+    moTa: "Nhà nguyên căn Bình Tân phổ biến 13,5 đến 25 triệu một tháng cho khoảng 80 m². So sánh với phòng trọ, chọn phường theo nơi làm và điều cần ghi vào hợp đồng.",
+    ngay: "2026-12-02",
+    category: "thue_nha",
+    categoryName: "Cẩm nang thuê phòng",
+    readTime: "6 phút",
+    coverImage: "https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=800&auto=format&fit=crop&q=80",
+    muc: [
+      {
+        h2: "Mặt bằng giá thuê Bình Tân tháng 12/2026",
+        doan: [
+          "Bình Tân là một trong những quận có nhiều tin cho thuê nhất trên Radar: 624 tin vào ngày 2/12/2026, gồm 546 phòng trọ, 37 căn hộ, 32 nhà nguyên căn và 9 mặt bằng.",
+          "Nhà nguyên căn có giá trung vị 18 triệu đồng một tháng, một nửa số căn nằm trong khoảng 13,5 đến 25 triệu, diện tích trung vị 80 m². Phần lớn là nhà phố 4 đến 5 phòng ngủ. Nhà nhỏ vẫn có: căn 48 m² hai phòng ngủ ở An Lạc giá 8,5 triệu, căn 72 m² ở Tân Tạo giá 7 triệu, và căn rẻ nhất đang đăng là 5,3 triệu cho 30 m² ở Bình Hưng Hòa.",
+          "Phòng trọ Bình Tân có giá trung vị 3,7 triệu (phổ biến 3,1 đến 4,5 triệu, khoảng 20 m²). Căn hộ có giá trung vị 5,8 triệu cho khoảng 40 m².",
+        ],
+        lienKet: [
+          nhaThue("Quận Bình Tân", "Xem nhà cho thuê Bình Tân đang trống"),
+          tro("Quận Bình Tân", "Phòng trọ Bình Tân"),
+          baoCao("quan-binh-tan", "Báo cáo giá thuê Bình Tân cập nhật hằng ngày"),
+        ],
+      },
+      {
+        h2: "Thuê cả căn 5 phòng ngủ có lợi hơn thuê phòng trọ không?",
+        doan: [
+          "Lấy căn nhà 18 triệu có 5 phòng ngủ: chia đều thì mỗi phòng 3,6 triệu, gần bằng giá trung vị một phòng trọ trong quận. Khác biệt nằm ở chỗ cả nhóm có bếp, phòng khách và chỗ để xe dùng chung, và không bị giới hạn giờ giấc.",
+          "Cách này hợp với nhóm bạn đi làm cùng khu hoặc gia đình nhiều thế hệ. Người đứng tên hợp đồng chịu trách nhiệm với chủ nhà về toàn bộ tiền thuê, nên cả nhóm cần thống nhất bằng văn bản ai trả bao nhiêu, cọc chia thế nào và ai rời đi thì báo trước bao lâu.",
+        ],
+        lienKet: [bai("kinh-nghiem-o-ghep-tim-ban-cung-phong-tphcm", "Quy tắc chia tiền khi ở ghép")],
+      },
+      {
+        h2: "Chọn phường theo nơi làm việc",
+        doan: [
+          "Trong các tin có ghi phường, Bình Trị Đông nhiều nhất (208 tin), rồi tới Bình Hưng Hòa (125), An Lạc (114), Tân Tạo (59) và Bình Tân (43).",
+        ],
+        ds: [
+          "Bình Trị Đông và khu Tên Lửa, Aeon Mall Bình Tân: khu dân cư mới, đường rộng, nhiều nhà phố 4 đến 5 phòng ngủ. Các căn đang đăng ở đây phần lớn từ 13 đến 25 triệu.",
+          "An Lạc: gần Bến xe Miền Tây, đường Kinh Dương Vương và đại lộ Võ Văn Kiệt, hợp với người làm ở Quận 5, Quận 6, Quận 1 hoặc hay về miền Tây.",
+          "Tân Tạo: gần khu công nghiệp Tân Tạo và nhà máy Pou Yuen, hợp với người làm ca. Nhà đang đăng ở khu này có giá 7 đến 15 triệu.",
+          "Bình Hưng Hòa: giáp Tân Phú, hợp với người làm ở Tân Phú và Tân Bình.",
+        ],
+        lienKet: [nhaThue("Quận Tân Phú"), nhaThue("Quận 6"), tro("Quận Tân Phú")],
+      },
+      {
+        h2: "Những điều nên ghi vào hợp đồng",
+        ds: [
+          "Mục đích thuê: để ở, kinh doanh hay cho thuê lại từng phòng. Chủ nhà không đồng ý cho thuê lại mà bạn vẫn làm thì có thể bị lấy lại nhà và mất cọc.",
+          "Số người ở tối đa và việc đăng ký tạm trú cho từng người.",
+          "Tiền cọc, kỳ thanh toán, mức tăng giá mỗi năm và thời hạn báo trước khi một bên chấm dứt hợp đồng.",
+          "Ai chịu chi phí khi hỏng mái, thấm tường, hỏng máy bơm, nghẹt cống. Chụp ảnh hiện trạng từng phòng và kèm vào biên bản bàn giao.",
+          "Nếu ngăn thêm phòng: phải có sự đồng ý bằng văn bản của chủ nhà, và nhà nhiều phòng ở thì cần lối thoát nạn, bình chữa cháy theo quy định phòng cháy.",
+        ],
+        lienKet: [
+          bai("quy-dinh-pccc-phong-tro-chung-cu-mini-tphcm", "Quy định PCCC với nhà nhiều phòng ở"),
+          bai("nhung-dieu-khoan-bay-trong-hop-dong-thue-phong-tro", "Điều khoản dễ mất tiền trong hợp đồng thuê"),
+          bai("dang-ky-tam-tru-khi-thue-tro-vneid", "Cách đăng ký tạm trú trên VNeID"),
+        ],
+      },
+      {
+        h2: "Đi xem nhà hai lần trước khi cọc",
+        doan: [
+          "Bạn nên ghé nhà một lần vào buổi tối và một lần sau cơn mưa lớn. Một số đoạn đường trong quận ngập khi mưa to, và giờ tan ca đường Kinh Dương Vương, Quốc lộ 1A thường đông xe. Buổi tối cũng là lúc biết hẻm có ồn không và hàng xóm sinh hoạt thế nào.",
+        ],
+        lienKet: [bai("checklist-xem-phong-tro", "Checklist xem phòng trong 15 phút")],
+      },
+    ],
+  },
+  {
+    slug: "dang-ky-tam-tru-khi-thue-tro-vneid",
+    tieuDe: "Đăng ký tạm trú trên VNeID khi thuê trọ: 8 bước, lệ phí, mức phạt",
+    moTa: "Ở trọ từ 30 ngày phải đăng ký tạm trú. 8 bước làm trên VNeID, giấy tờ cần có, lệ phí, thời gian giải quyết và mức phạt theo Nghị định 282/2025.",
+    ngay: "2026-12-02",
+    category: "phap_ly",
+    categoryName: "Pháp lý & Quy hoạch",
+    readTime: "5 phút",
+    coverImage: "https://images.unsplash.com/photo-1450133064473-71024230f91b?w=800&auto=format&fit=crop&q=80",
+    muc: [
+      {
+        h2: "Ai phải đăng ký tạm trú?",
+        doan: [
+          "Theo Luật Cư trú 2020, người đến sinh sống tại chỗ ở hợp pháp ngoài nơi đã đăng ký thường trú từ 30 ngày trở lên thì phải đăng ký tạm trú. Sinh viên, người đi làm thuê trọ ở TP.HCM mà hộ khẩu ở tỉnh khác đều thuộc trường hợp này.",
+          "Mỗi lần đăng ký có thời hạn tối đa 2 năm và được gia hạn nhiều lần. Chuyển sang phòng trọ khác thì đăng ký lại theo địa chỉ mới.",
+        ],
+      },
+      {
+        h2: "Mức phạt áp dụng từ 15/12/2025",
+        doan: [
+          "Khoản 1 Điều 10 Nghị định 282/2025/NĐ-CP quy định phạt cảnh cáo hoặc phạt tiền từ 500.000 đến 1.000.000 đồng với người không thực hiện đúng quy định về đăng ký, khai báo cư trú. Mức này cũng áp dụng khi cơ quan chức năng kiểm tra mà bạn không xuất trình được giấy tờ hoặc thông tin cư trú trên VNeID.",
+        ],
+      },
+      {
+        h2: "Chuẩn bị trước khi làm",
+        doan: ["Bạn cần bốn thứ sau trước khi mở ứng dụng."],
+        ds: [
+          "Tài khoản VNeID định danh mức 2 của người đăng ký.",
+          "Giấy tờ chứng minh chỗ ở hợp pháp: với người thuê trọ là hợp đồng thuê nhà, chụp rõ từng trang.",
+          "Họ tên và số định danh cá nhân của chủ nhà.",
+          "Sự đồng ý của chủ nhà. Chủ nhà xác nhận ngay trên VNeID của họ (cũng cần tài khoản mức 2), hoặc ký vào tờ khai thay đổi thông tin cư trú mẫu CT01 bản giấy để bạn chụp và đính kèm.",
+        ],
+      },
+      {
+        h2: "Chủ nhà không chịu xác nhận thì sao?",
+        doan: [
+          "Bạn nên hỏi chủ nhà về việc xác nhận tạm trú trước khi đặt cọc và ghi cam kết đó vào hợp đồng. Chủ nhà từ chối xác nhận là tín hiệu cần cân nhắc lại, vì khi kiểm tra người bị phạt là người thuê.",
+        ],
+        lienKet: [bai("nhung-dieu-khoan-bay-trong-hop-dong-thue-phong-tro", "Mẫu điều khoản bảo vệ người thuê")],
+      },
+      {
+        h2: "8 bước đăng ký tạm trú trên VNeID",
+        ds: [
+          "Bước 1: mở ứng dụng VNeID và đăng nhập.",
+          "Bước 2: chọn Thủ tục hành chính, rồi chọn Đăng ký tạm trú.",
+          "Bước 3: chọn Tạo mới yêu cầu, sau đó chọn Bản thân (hoặc Khai hộ nếu làm cho người khác).",
+          "Bước 4: điền thông tin, chọn Lập hộ mới hoặc đăng ký vào hộ đã có, và chọn cách chủ nhà xác nhận.",
+          "Bước 5: chọn địa bàn theo các ô của ứng dụng và nhập địa chỉ chi tiết của phòng trọ.",
+          "Bước 6: đính kèm giấy tờ được yêu cầu, kiểm tra lại thông tin, tích ô cam đoan rồi bấm Gửi hồ sơ.",
+          "Bước 7: thanh toán lệ phí nếu ứng dụng yêu cầu.",
+          "Bước 8: theo dõi kết quả trong mục Lịch sử yêu cầu.",
+        ],
+      },
+      {
+        h2: "Lệ phí và thời gian giải quyết",
+        doan: [
+          "Hồ sơ hợp lệ được giải quyết trong 3 ngày làm việc. Cơ quan tiếp nhận là công an xã, phường nơi bạn tạm trú, và bạn cũng có thể nộp trực tiếp tại đây nếu không dùng ứng dụng.",
+          "Lệ phí là 15.000 đồng một lần khi nộp trực tiếp và 7.000 đồng khi nộp qua Cổng dịch vụ công quốc gia. Năm 2026 có đợt miễn lệ phí cho hồ sơ nộp qua VNeID từ 1/4 đến hết 31/12/2026. Sau mốc này bạn xem mức phí hiển thị ở bước thanh toán.",
+        ],
+      },
+      {
+        h2: "Có tạm trú thì được gì?",
+        doan: [
+          "Ngoài việc không bị phạt, thông tin tạm trú là căn cứ để làm nhiều thủ tục tại nơi đang ở, ví dụ đăng ký xe hay xin học cho con. Với phòng trọ có đồng hồ điện riêng, chủ nhà cũng cần thông tin cư trú của người thuê khi đề nghị điện lực tính định mức điện sinh hoạt.",
+          "Bài viết cập nhật ngày 2/12/2026, dựa trên Luật Cư trú 2020, Nghị định 154/2024/NĐ-CP và Nghị định 282/2025/NĐ-CP. Thủ tục và lệ phí có thể thay đổi, bạn đối chiếu với thông báo trên VNeID hoặc hỏi công an phường khi làm.",
+        ],
+        lienKet: [
+          bai("tien-dien-nuoc-phong-tro-tinh-the-nao", "Tiền điện, nước phòng trọ tính thế nào"),
+          bai("kinh-nghiem-thue-phong-tro-tphcm-tranh-mat-coc", "9 điều cần biết để không mất cọc"),
+        ],
+      },
+    ],
+  },
+  // --- BÀI VIẾT THÁNG 11/2026: PCCC & CẨM NANG THUÊ PHÒNG ---
   {
     slug: "quy-dinh-pccc-phong-tro-chung-cu-mini-tphcm",
     tieuDe: "Quy chuẩn an toàn PCCC khi thuê phòng trọ, chung cư mini tại TP.HCM (Mới nhất)",
