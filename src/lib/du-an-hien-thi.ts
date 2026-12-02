@@ -19,6 +19,18 @@ export function tenChuDauTu(s: string | null | undefined): string {
   return /^[-–—\s]*$/.test(t) ? "" : t;
 }
 
+/**
+ * Chủ đầu tư của dự án: cột `investor`, không có thì lấy dòng "Chủ đầu tư" trong bảng thông số (3/12: Hưng Long Residence,
+ * The Collection 688 chỉ ghi ở specs nên tiêu đề và hỏi đáp thiếu chủ đầu tư). Bỏ chú thích trong ngoặc ở cuối
+ * ("DICERA Holdings (Mã niêm yết HoSE: DC4)" -> "DICERA Holdings").
+ */
+export function chuDauTuDuAn(investor: string | null | undefined, specs?: Record<string, unknown> | null): string {
+  const tuCot = tenChuDauTu(investor);
+  if (tuCot) return tuCot;
+  const tho = specs?.["Chủ đầu tư"] ?? specs?.["chu_dau_tu"];
+  return typeof tho === "string" ? tenChuDauTu(tho).replace(/\s*\([^)]*\)\s*$/, "").trim() : "";
+}
+
 const coGiaTri = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
 
 /** "10000 m2" -> "10.000 m²"; "29.000m²" -> "29.000 m²" */
@@ -173,7 +185,10 @@ export function tieuDeDuAn(p: DuAnSeo, toiDa = 60, duoi = " | Radar"): string {
 /** Thẻ meta description: ghép từng câu có dữ liệu cho tới khi chạm ~160 ký tự, không lặp địa chỉ. */
 export function moTaDuAn(p: DuAnSeo, soTin = 0, toiDa = 160): string {
   const cdt = tenChuDauTu(p.investor);
-  const noi = diaChiDuAn(p) || [p.district, p.province].filter(Boolean).join(", ");
+  // Địa chỉ nguồn có khi là cả một câu bị chép hai lần (The Collection 688: 190 ký tự) -> nuốt hết mô tả. Dài quá 75 ký tự thì chỉ ghi quận, tỉnh.
+  const dayDu = diaChiDuAn(p);
+  const ngan = [p.district, p.province].filter(Boolean).join(", ");
+  const noi = dayDu && (Array.from(dayDu).length <= 75 || !ngan) ? dayDu : ngan;
   const gia = p.price_min || p.price_max ? giaDuAn(p.price_min, p.price_max) : "";
   const cau = [
     noi ? `Dự án ${p.name} tại ${noi}.` : `Dự án ${p.name}.`,

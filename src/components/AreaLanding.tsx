@@ -127,6 +127,7 @@ export async function areaMeta(
       description,
       alternates: { canonical: `${basePath}/${boLocSlug}` },
       robots: robotsTheoSoTin(total, NGUONG.boLoc),
+      ...theChiaSe(`${basePath}/${boLocSlug}`, title, description),
     };
   }
 
@@ -157,11 +158,28 @@ export async function areaMeta(
       robots: { index: false, follow: true },
     };
   }
+  const title = areaTitle(deal, r.province, r.district, n, kind);
   return {
-    title: areaTitle(deal, r.province, r.district, n, kind),
+    title,
     description: moTaCoGia ?? description,
     alternates: { canonical: basePath },
     robots: { index: duocIndex, follow: true },
+    ...theChiaSe(basePath, title, moTaCoGia ?? description),
+  };
+}
+
+/**
+ * Thẻ chia sẻ (Open Graph / Twitter) cho trang khu vực. 3/12 (audit lại): layout khai og:url, og:title, og:description của
+ * TRANG CHỦ và trang khu vực thừa hưởng nguyên xi, nên link trang quận dán vào Zalo/Facebook hiện thẻ "NhaDat Radar - Sàn
+ * nhà đất bán & cho thuê" và Facebook gộp lượt chia sẻ về trang chủ. Next thay cả khối openGraph nên phải khai lại ảnh.
+ */
+function theChiaSe(duong: string, title: string, description: string) {
+  return {
+    openGraph: {
+      type: "website" as const, siteName: "NhaDat Radar", locale: "vi_VN", url: duong, title, description,
+      images: [{ url: "/og-default.png", width: 1200, height: 630, alt: title }],
+    },
+    twitter: { card: "summary_large_image" as const, title, description, images: ["/og-default.png"] },
   };
 }
 
@@ -670,10 +688,13 @@ export async function hubMeta(deal: Deal) {
     const { counts } = await getAreas();
     const total = Object.values(counts).reduce((s, c) => s + (c[deal] || 0), 0);
     const so = total.toLocaleString("vi-VN");
+    const title = `${dealWord} nhà đất toàn quốc - ${so} tin cập nhật ${ngayVN()} | NhaDat Radar`;
+    const description = `${so} tin ${deal === "ban" ? "bán" : "cho thuê"} nhà đất, phòng trọ, căn hộ trên toàn quốc. Tổng hợp theo tỉnh, quận/huyện, loại bất động sản, giá thật và hỗ trợ xem nhà miễn phí.`;
     return {
-      title: `${dealWord} nhà đất toàn quốc - ${so} tin cập nhật ${ngayVN()} | NhaDat Radar`,
-      description: `${so} tin ${deal === "ban" ? "bán" : "cho thuê"} nhà đất, phòng trọ, căn hộ trên toàn quốc. Tổng hợp theo tỉnh, quận/huyện, loại bất động sản, giá thật và hỗ trợ xem nhà miễn phí.`,
+      title,
+      description,
       alternates: { canonical: path },
+      ...theChiaSe(path, title, description),
     };
   } catch {
     return {

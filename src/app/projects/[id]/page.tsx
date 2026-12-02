@@ -13,7 +13,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { LISTING_THE_COLS } from "@/lib/cols";
 import { AMEN } from "@/lib/format";
-import { giaDuAn, hangThongSo, mucTrangDuAn, tenChuDauTu, tieuDeDuAn, moTaDuAn, cauHoiDuAn, diaChiDuAn, khoaQuan, type GiaTin } from "@/lib/du-an-hien-thi";
+import { giaDuAn, hangThongSo, mucTrangDuAn, chuDauTuDuAn, tieuDeDuAn, moTaDuAn, cauHoiDuAn, diaChiDuAn, khoaQuan, type GiaTin } from "@/lib/du-an-hien-thi";
 import { areaPath } from "@/lib/slug";
 import { getAreas } from "@/lib/geo";
 import { cleanImages } from "@/lib/img";
@@ -50,7 +50,7 @@ export async function generateMetadata({
   const { id } = await params;
   const supabase = createAnonClient();
   const [{ data: proj }, { count: soTinDuAn }] = await Promise.all([
-    supabase.from("projects").select("id,name,investor,province,district,address,description,images,status,price_min,price_max,price_per_m2_text,handover").eq("id", id).maybeSingle(),
+    supabase.from("projects").select("id,name,investor,province,district,address,description,images,status,price_min,price_max,price_per_m2_text,handover,specs").eq("id", id).maybeSingle(),
     supabase.from("listings").select("id", { count: "exact", head: true }).eq("project_id", id).eq("status", "published"),
   ]);
   if (!proj) {
@@ -65,8 +65,9 @@ export async function generateMetadata({
   const laMong = p.status !== "published" || ((p.description || "").trim().length < 200 && (soTinDuAn ?? 0) < NGUONG.duAn);
   // 2/12 (Search Console): khách gõ tên dự án và "giá <dự án>". Tên dự án đứng đầu title, kèm những thứ trang thật sự có;
   // mô tả ghép từ trường có dữ liệu (bản cũ lặp địa chỉ hai lần và dài 220-240 ký tự nên bị cắt).
-  const title = tieuDeDuAn(p);
-  const desc = moTaDuAn(p, soTinDuAn ?? 0);
+  const pSeo = { ...p, investor: chuDauTuDuAn(p.investor, (proj as { specs?: Record<string, unknown> | null }).specs) || null };
+  const title = tieuDeDuAn(pSeo);
+  const desc = moTaDuAn(pSeo, soTinDuAn ?? 0);
   const imgs = cleanImages(p.images || []);
   const ogImg = imgs[0] || `${SITE_URL}/og-default.png`;
   const url = `${SITE_URL}/projects/${p.id}`;
@@ -153,7 +154,7 @@ export default async function ProjectDetail({
 
 
   // DỰ ÁN KHÁC CỦA CÙNG CHỦ ĐẦU TƯ (kiểu Mogi). Chỉ 4 dòng, cột nhẹ (egress: trang ISR 24 giờ nên mỗi dự án đọc ~1 lần/ngày)
-  const cdt = tenChuDauTu(p.investor);
+  const cdt = chuDauTuDuAn(p.investor, p.specs);
   const lamSach = (x: string) => x.replace(/[%_*,()]/g, " ").replace(/\s+/g, " ").trim();
   const { data: cungCdtRaw } = cdt.length >= 6
     ? await supabase.from("projects").select("id,name,province,district,images,price_min,price_max")
@@ -211,7 +212,7 @@ export default async function ProjectDetail({
     const g = ds.map((x) => x.price_vnd).filter((v): v is number => !!v && v > 0);
     return g.length ? { n: ds.length, min: Math.min(...g), max: Math.max(...g) } : null;
   };
-  const hoiDap = cauHoiDuAn(p, { ban: khoangGia(ban), thue: khoangGia(thue) }, AMEN);
+  const hoiDap = cauHoiDuAn({ ...p, investor: cdt || null }, { ban: khoangGia(ban), thue: khoangGia(thue) }, AMEN);
   // Trang khu vực của quận chứa dự án (tên quận hai kho ghi khác nhau -> so bằng khoaQuan). Lỗi cây khu vực thì bỏ khối link.
   const linkKhuVuc: { nhan: string; href: string }[] = [];
   let hrefQuan: string | null = null;

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
-import { giaDuAn, tenChuDauTu, hangThongSo, khoaTrungDuAn, mucTrangDuAn, khoaQuan, quanGon, diaChiDuAn, tieuDeDuAn, moTaDuAn, cauHoiDuAn } from "../../src/lib/du-an-hien-thi";
+import { giaDuAn, tenChuDauTu, hangThongSo, khoaTrungDuAn, mucTrangDuAn, khoaQuan, quanGon, diaChiDuAn, tieuDeDuAn, moTaDuAn, cauHoiDuAn, chuDauTuDuAn } from "../../src/lib/du-an-hien-thi";
 import { DU_AN_DA_GOP } from "../../src/lib/du-an-da-gop";
 import { MO_TA_RIENG } from "../../src/lib/du-an-mo-ta";
 import { khoaTrung } from "../../crawler/khoa-trung-du-an.mjs";
@@ -217,6 +217,30 @@ test("mucTrangDuAn: mục Hỏi đáp chỉ hiện khi có câu hỏi", () => {
   const co = { moTa: true, tienIch: false, viTri: false, ban: false, thue: false, quanh: false, chuDauTu: false };
   expect(mucTrangDuAn(co).map((m) => m.id)).toEqual(["gioi-thieu"]);
   expect(mucTrangDuAn({ ...co, hoiDap: true }).map((m) => m.id)).toEqual(["gioi-thieu", "hoi-dap"]);
+});
+
+test("chuDauTuDuAn + địa chỉ dài: lấy chủ đầu tư từ bảng thông số, mô tả không bị địa chỉ nuốt hết", () => {
+  expect(chuDauTuDuAn("Chủ đầu tư: Tập đoàn Hà Đô", { "Chủ đầu tư": "Khác" })).toBe("Tập đoàn Hà Đô");          // cột riêng thắng
+  expect(chuDauTuDuAn(null, { "Chủ đầu tư": "Hiển Vinh Group" })).toBe("Hiển Vinh Group");
+  expect(chuDauTuDuAn("", { "Chủ đầu tư": "DICERA Holdings (Mã niêm yết HoSE: DC4)" })).toBe("DICERA Holdings");
+  expect(chuDauTuDuAn(null, { "Tổng diện tích": "480000 m²" })).toBe("");
+  expect(chuDauTuDuAn(null, null)).toBe("");
+  // The Collection 688 (3/12): address của nguồn là một câu chép hai lần, 190 ký tự
+  const m = moTaDuAn({
+    name: "The Collection 688",
+    investor: "DICERA Holdings",
+    province: "Bình Dương",
+    district: "Thành Phố Thuận An",
+    address: "Mặt tiền Đại lộ Bình Dương (Quốc lộ 13), P. Thuận Giao, TP.HCM (khu vực Thuận Giao, TP. Thuận An cũ) Đại Lộ Bình Dương, Phường Thuận Giao, Thành Phố Thuận An, Bình Dương",
+  });
+  expect(m.startsWith("Dự án The Collection 688 tại Thành Phố Thuận An, Bình Dương. Chủ đầu tư: DICERA Holdings.")).toBe(true);
+  expect(Array.from(m).length).toBeLessThanOrEqual(160);
+});
+
+test("trang khu vực khai thẻ chia sẻ riêng, không thừa hưởng og:url của trang chủ; ảnh phụ của tin có alt", () => {
+  const kv = doc("src/components/AreaLanding.tsx");
+  expect(kv.split("...theChiaSe(").length - 1).toBeGreaterThanOrEqual(3);   // trang khu vực, trang bộ lọc, trang hub
+  expect(doc("src/components/ListingRow.tsx")).not.toContain('alt=""');
 });
 
 test("mô tả riêng của dự án: khoá là id dự án, đủ dài, không gạch dài, có ngày và nguồn, trang dự án có dùng", () => {
