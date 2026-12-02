@@ -13,7 +13,9 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { LISTING_THE_COLS } from "@/lib/cols";
 import { AMEN } from "@/lib/format";
-import { giaDuAn, hangThongSo, mucTrangDuAn, tenChuDauTu } from "@/lib/du-an-hien-thi";
+import { giaDuAn, hangThongSo, mucTrangDuAn, tenChuDauTu, tieuDeDuAn, moTaDuAn, cauHoiDuAn, diaChiDuAn, khoaQuan, type GiaTin } from "@/lib/du-an-hien-thi";
+import { areaPath } from "@/lib/slug";
+import { getAreas } from "@/lib/geo";
 import { cleanImages } from "@/lib/img";
 import ListingCard from "@/components/ListingCard";
 import Gallery from "@/components/Gallery";
@@ -25,6 +27,7 @@ import type { Project, Listing } from "@/lib/types";
 import { cheSoTin } from "@/lib/doc-quyen";
 import { docToaDoWkb, khoangCachKm } from "@/lib/du-an";
 import { DU_AN_DA_GOP } from "@/lib/du-an-da-gop";
+import { MO_TA_RIENG } from "@/lib/du-an-mo-ta";
 import { ldJson, SITE_URL } from "@/lib/ld";
 import { NGUONG } from "@/lib/seo-index";
 import { catChu, canonDistrict } from "@/lib/format";
@@ -47,7 +50,7 @@ export async function generateMetadata({
   const { id } = await params;
   const supabase = createAnonClient();
   const [{ data: proj }, { count: soTinDuAn }] = await Promise.all([
-    supabase.from("projects").select("id,name,investor,province,district,address,description,images,status").eq("id", id).maybeSingle(),
+    supabase.from("projects").select("id,name,investor,province,district,address,description,images,status,price_min,price_max,price_per_m2_text,handover").eq("id", id).maybeSingle(),
     supabase.from("listings").select("id", { count: "exact", head: true }).eq("project_id", id).eq("status", "published"),
   ]);
   if (!proj) {
@@ -56,18 +59,14 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
     };
   }
-  const p = proj as { id: string; name: string; investor?: string; province?: string; district?: string; address?: string; description?: string; images?: string[]; status?: string };
+  const p = proj as { id: string; name: string; investor?: string; province?: string; district?: string; address?: string; description?: string; images?: string[]; status?: string; price_min?: number | null; price_max?: number | null; price_per_m2_text?: string | null; handover?: string | null };
+  if (MO_TA_RIENG[p.id]) p.description = MO_TA_RIENG[p.id].moTa;   // mô tả Radar tự biên soạn thay mô tả mỏng của nguồn (lib/du-an-mo-ta)
   // bản trùng đã ẩn (cùng tên + quận với một dự án khác, 17/11) vẫn mở được qua link cũ nhưng không để Google lập chỉ mục
   const laMong = p.status !== "published" || ((p.description || "").trim().length < 200 && (soTinDuAn ?? 0) < NGUONG.duAn);
-  const where = [p.district, p.province].filter(Boolean).join(", ");
-  // 30/10: giữ đuôi " | NhaDat Radar", cắt phần tên dự án ở ranh giới từ để tổng <= 60 ký tự (Google cắt ~60).
-  const duoi = " | NhaDat Radar";
-  const goc = `Dự án ${p.name}${p.district ? ` - ${p.district}` : ""}`;
-  const cho = 60 - duoi.length;
-  const title = `${Array.from(goc).length <= cho ? goc : `${catChu(goc, cho - 1).replace(/\s+\S*$/, "").trim()}…`}${duoi}`;
-  const desc = p.description
-    ? `Thông tin dự án ${p.name} tại ${p.address || where}. ${catChu(p.description.replace(/\s+/g, " "), 140)}`
-    : `Dự án ${p.name} tại ${where}. Xem thông tin chủ đầu tư ${p.investor || "uy tín"}, vị trí, bảng giá và căn hộ bán hoặc cho thuê trên NhaDat Radar.`;
+  // 2/12 (Search Console): khách gõ tên dự án và "giá <dự án>". Tên dự án đứng đầu title, kèm những thứ trang thật sự có;
+  // mô tả ghép từ trường có dữ liệu (bản cũ lặp địa chỉ hai lần và dài 220-240 ký tự nên bị cắt).
+  const title = tieuDeDuAn(p);
+  const desc = moTaDuAn(p, soTinDuAn ?? 0);
   const imgs = cleanImages(p.images || []);
   const ogImg = imgs[0] || `${SITE_URL}/og-default.png`;
   const url = `${SITE_URL}/projects/${p.id}`;
@@ -109,6 +108,7 @@ export default async function ProjectDetail({
     .eq("id", id).single();
   if (!proj) notFound();
   const p = proj as unknown as Project;
+  if (MO_TA_RIENG[id]) p.description = MO_TA_RIENG[id].moTa;   // mô tả Radar tự biên soạn thay mô tả mỏng của nguồn (lib/du-an-mo-ta)
 
   const { data: ls } = await supabase
     .from("listings")
@@ -170,7 +170,8 @@ export default async function ProjectDetail({
       "@type": "ApartmentComplex",
       name: p.name,
       url: `${SITE_URL}/projects/${p.id}`,
-      ...(p.description ? { description: catChu(p.description, 500) } : {}),
+      // bỏ ký hiệu "## " và "- " của RichText khỏi schema
+      ...(p.description ? { description: catChu(p.description.replace(/^(?:## |- )/gm, "").replace(/\s*\n+\s*/g, " "), 500) } : {}),
       ...(imgs.length ? { image: imgs.slice(0, 5) } : {}),
       ...(p.address || p.district || p.province ? {
         address: {
@@ -203,11 +204,42 @@ export default async function ProjectDetail({
   const thue = related ? [] : listings.filter((x) => x.deal === "cho_thue");
   // address của nguồn thường ĐÃ chứa quận/tỉnh -> chỉ nối thêm phần chưa có, không thì ra
   // "Lê Cơ, Phường An Lạc, Quận Bình Tân, TPHCM, Quận Bình Tân, Hồ Chí Minh" (17/8)
-  const co = (s?: string | null) => !!s && (p.address || "").toLowerCase().includes(s.toLowerCase());
-  const diaChi = [p.address, co(p.district) ? null : p.district, co(p.province) ? null : p.province].filter(Boolean).join(", ") || "-";
+  const diaChi = diaChiDuAn(p) || "-";
+
+  // ---- SEO 2/12: hỏi đáp từ dữ liệu thật + link sang trang khu vực + dự án cùng quận ----
+  const khoangGia = (ds: Listing[]): GiaTin | null => {
+    const g = ds.map((x) => x.price_vnd).filter((v): v is number => !!v && v > 0);
+    return g.length ? { n: ds.length, min: Math.min(...g), max: Math.max(...g) } : null;
+  };
+  const hoiDap = cauHoiDuAn(p, { ban: khoangGia(ban), thue: khoangGia(thue) }, AMEN);
+  // Trang khu vực của quận chứa dự án (tên quận hai kho ghi khác nhau -> so bằng khoaQuan). Lỗi cây khu vực thì bỏ khối link.
+  const linkKhuVuc: { nhan: string; href: string }[] = [];
+  let hrefQuan: string | null = null;
+  try {
+    const cay = p.province ? (await getAreas()).counts[p.province] : null;
+    const k = khoaQuan(p.district);
+    const quanKv = cay && k ? Object.keys(cay.districts).find((d) => khoaQuan(d) === k) : null;
+    if (cay && quanKv && p.province) {
+      const q = cay.districts[quanKv];
+      const ten = quanKv.replace(/^(Quận|Huyện|Thị xã|TP\.|Thành phố) (?=\D)/, "");
+      if ((q.kinds?.can_ho?.ban ?? 0) > 0) linkKhuVuc.push({ nhan: `Căn hộ bán ${ten}`, href: areaPath("ban", p.province, quanKv, "can_ho") });
+      if ((q.kinds?.can_ho?.cho_thue ?? 0) > 0) linkKhuVuc.push({ nhan: `Căn hộ cho thuê ${ten}`, href: areaPath("cho_thue", p.province, quanKv, "can_ho") });
+      if (q.ban > 0) linkKhuVuc.push({ nhan: `Nhà đất bán ${ten}`, href: areaPath("ban", p.province, quanKv) });
+      if (q.cho_thue > 0) linkKhuVuc.push({ nhan: `Nhà đất cho thuê ${ten}`, href: areaPath("cho_thue", p.province, quanKv) });
+      hrefQuan = q.ban > 0 ? areaPath("ban", p.province, quanKv) : q.cho_thue > 0 ? areaPath("cho_thue", p.province, quanKv) : null;
+    }
+  } catch { /* cây khu vực lỗi tạm thời: trang dự án vẫn hiện, chỉ thiếu khối link */ }
+  // Dự án khác cùng quận (tên quận trong kho dự án đồng nhất nên so khớp chính xác). 6 dòng, trang ISR 24 giờ.
+  const { data: cungQuanRaw } = p.district && p.province
+    ? await supabase.from("projects").select("id,name,province,district,images,price_min,price_max")
+        .eq("status", "published").eq("province", p.province).eq("district", p.district).neq("id", id).not("images", "eq", "{}")
+        .order("priority", { ascending: false }).order("price_min", { ascending: false, nullsFirst: false }).limit(6)
+    : { data: [] };
+  const cungQuan = ((cungQuanRaw ?? []) as unknown as DuAnThe[]).filter((d) => !cungCdt.some((c) => c.id === d.id));
+
   const muc = mucTrangDuAn({
     moTa: coMoTa, tienIch: !!p.amenities?.length, viTri: !!td, ban: ban.length > 0, thue: thue.length > 0,
-    quanh: related && listings.length > 0, chuDauTu: !!cdt,
+    quanh: related && listings.length > 0, chuDauTu: !!cdt, hoiDap: hoiDap.length >= 2,
   });
   const nutQuanh = td && (
     <>
@@ -219,11 +251,17 @@ export default async function ProjectDetail({
   return (
     <div>
       {ldProject.map((o, i) => <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(o) }} />)}
+      {hoiDap.length >= 2 && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson({
+          "@context": "https://schema.org", "@type": "FAQPage",
+          mainEntity: hoiDap.map((h) => ({ "@type": "Question", name: h.q, acceptedAnswer: { "@type": "Answer", text: h.a } })),
+        }) }} />
+      )}
       <nav className="text-xs text-[var(--ink-soft)] mb-3 flex flex-wrap items-center gap-1">
         <Link href="/" className="hover:text-brand">Trang chủ</Link><span>/</span>
         <Link href="/projects" className="hover:text-brand">Dự án</Link>
         {p.province ? <><span>/</span><Link href={`/projects?province=${encodeURIComponent(p.province)}`} className="hover:text-brand">{p.province}</Link></> : null}
-        {p.district ? <><span>/</span><span className="text-[var(--ink)]">{p.district}</span></> : null}
+        {p.district ? <><span>/</span>{hrefQuan ? <Link href={hrefQuan} className="hover:text-brand">{p.district}</Link> : <span className="text-[var(--ink)]">{p.district}</span>}</> : null}
       </nav>
       <Link href="/projects" className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-soft)] hover:text-brand font-semibold transition">
         <ChevronLeft className="w-4 h-4" />
@@ -308,7 +346,7 @@ export default async function ProjectDetail({
 
           {p.amenities?.length ? (
             <section id="tien-ich" className="card rounded-lg p-5 mt-4 scroll-mt-28">
-              <TieuDeMuc ten="Tiện ích nội khu" />
+              <TieuDeMuc ten="Tiện ích nội khu" du={p.name} />
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
                 {p.amenities.map((a) => (
                   <li key={a} className="flex items-start gap-2">
@@ -322,7 +360,7 @@ export default async function ProjectDetail({
 
           {td && (
             <section id="vi-tri" className="card rounded-lg p-5 mt-4 scroll-mt-28">
-              <TieuDeMuc ten="Vị trí dự án" />
+              <TieuDeMuc ten="Vị trí dự án" du={p.name} />
               <div className="text-sm text-[var(--ink-soft)] mb-3 flex items-start gap-1.5">
                 <MapPin className="w-4 h-4 text-[var(--ink-faint)] shrink-0 mt-0.5" />
                 <span>{diaChi}</span>
@@ -383,6 +421,41 @@ export default async function ProjectDetail({
               )}
             </section>
           )}
+          {hoiDap.length >= 2 && (
+            <section id="hoi-dap" className="card rounded-lg p-5 mt-6 scroll-mt-28">
+              <TieuDeMuc ten="Câu hỏi thường gặp về" du={p.name} />
+              <div className="flex flex-col gap-3 text-sm">
+                {hoiDap.map((h) => (
+                  <div key={h.q}>
+                    <h3 className="font-semibold text-[var(--ink)]">{h.q}</h3>
+                    <p className="text-[var(--ink-soft)] mt-1 leading-relaxed">{h.a}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {cungQuan.length > 0 && (
+            <section id="du-an-cung-quan" className="mt-6 scroll-mt-28">
+              <TieuDeMuc ten={`Dự án khác tại ${p.district}`} />
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {cungQuan.map((d) => <TheDuAnNho key={d.id} d={d} />)}
+              </div>
+            </section>
+          )}
+
+          {linkKhuVuc.length > 0 && (
+            <section className="card rounded-lg p-5 mt-6">
+              <TieuDeMuc ten="Nhà đất quanh" du={p.name} />
+              <div className="flex flex-wrap gap-2">
+                {linkKhuVuc.map((l) => (
+                  <Link key={l.href} href={l.href} className="min-h-11 px-3.5 inline-flex items-center rounded-md border border-[var(--line)] text-sm font-medium hover:border-brand hover:text-brand transition">
+                    {l.nhan} ›
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         {/* Cột phải (máy tính): khung tư vấn dính khi cuộn; điện thoại dùng nút trong thẻ tổng quan */}
@@ -404,7 +477,7 @@ function TieuDeMuc({ ten, du }: { ten: string; du?: string }) {
   return (
     <h2 className="font-bold text-lg mb-3">
       {ten}
-      {du ? <span className="ml-2 text-sm font-normal text-[var(--ink-soft)]">{du}</span> : null}
+      {du ? <>{" "}<span className="ml-1 text-sm font-normal text-[var(--ink-soft)]">{du}</span></> : null}
     </h2>
   );
 }

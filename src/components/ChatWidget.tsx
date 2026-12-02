@@ -85,7 +85,7 @@ export default function ChatWidget() {
           className={`lg:hidden fixed right-3 z-30 min-h-11 px-3.5 rounded-full bg-[var(--ink)] text-[var(--bg)] shadow-lg border border-white/15 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition cursor-pointer ${
             dangXem
               ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))]"
-              : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"
+              : "bottom-[calc(1rem+env(safe-area-inset-bottom))] [html[data-thanh-day]_&]:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"   // 2/12: né thanh Gọi/Zalo của trang khu vực (ThanhLienHeKhuVuc)
           }`}
         >
           {open ? <X className="w-4 h-4" /> : <><Sparkles className="w-3.5 h-3.5 text-amber-400" /><span>Hỏi AI</span></>}

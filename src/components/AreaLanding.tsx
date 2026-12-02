@@ -18,11 +18,12 @@ import PriceTrend from "@/components/PriceTrend";
 import { cheSoTin } from "@/lib/doc-quyen";
 import { tronRoHang } from "@/lib/ro-hang";
 import { ldJson, SITE_URL } from "@/lib/ld";
-import { NGUONG, robotsTheoSoTin, BO_LOC_SEO, boLocTuSlug, TIN_MOI_TRANG, TRANG_TINH_TOI_DA, type BoLocSlug } from "@/lib/seo-index";
+import { NGUONG, robotsTheoSoTin, duocIndexLoai, BO_LOC_SEO, boLocTuSlug, TIN_MOI_TRANG, TRANG_TINH_TOI_DA, type BoLocSlug } from "@/lib/seo-index";
 import { DIEM_NEO } from "@/lib/diem-neo";
 import { DANH_SACH_CHUYEN_DE } from "@/lib/chuyen-de";
 import { BarChart3 } from "lucide-react";
 import SanPhongHoCTA from "@/components/SanPhongHoCTA";
+import ThanhLienHeKhuVuc from "@/components/ThanhLienHeKhuVuc";
 
 type Deal = "ban" | "cho_thue";
 const SITE = SITE_URL;
@@ -134,7 +135,20 @@ export async function areaMeta(
   const description = deal === "cho_thue" && (kind === "phong_tro" || kind === "can_ho" || !kind)
     ? `${so} ${kind === "can_ho" ? "căn hộ dịch vụ, studio" : "phòng trọ, căn hộ mini"} cho thuê tại ${where}: video quay thật 100%, rõ 5 khoản phí (điện, nước, xe). Phòng trống xác thực, giờ tự do, hẹn xem miễn phí qua Radar.`
     : `${so} tin ${hanhDong} ${what} tại ${where}: giá phổ biến và trung vị theo m², xu hướng giá, cảnh báo giá lệch, dấu hiệu môi giới/chính chủ và nguồn của từng tin. Cập nhật hằng ngày trên NhaDat Radar.`;
-  const nguong = kind ? NGUONG.loai : r.district ? NGUONG.quan : NGUONG.tinh;
+  const duocIndex = kind ? duocIndexLoai(basePath, n) : n >= (r.district ? NGUONG.quan : NGUONG.tinh);
+  // 2/12 (Search Console): mọi trang khu vực dùng chung một câu mô tả dài ~200 ký tự (Google cắt), không có con số nào
+  // ngoài số tin. Đưa giá phổ biến + trung vị thật vào mô tả; đọc cùng cache với thân trang nên không thêm truy vấn.
+  const moTaCoGia = await (async () => {
+    if (deal === "cho_thue" && (kind === "phong_tro" || kind === "can_ho" || !kind)) return null;   // nhóm này có câu mô tả riêng
+    try {
+      const { data } = await layTinKhuVuc(deal, r.province, r.district, kind ?? null);
+      const ds = (data ?? []) as Listing[];
+      const gia = ds.map((x) => x.price_vnd).filter((v): v is number => !!v && v > 0);
+      if (gia.length < 3) return null;
+      const m2 = median(ds.map((x) => Number(x.price_per_m2)).filter((v) => v > 0));
+      return `${so} tin ${hanhDong} ${what} tại ${where}. Giá phổ biến ${fmtP(percentile(gia, 25)!, deal)} - ${fmtP(percentile(gia, 75)!, deal)}, trung vị ${fmtP(median(gia)!, deal)}${m2 ? ` (${fmtPpm2(m2)})` : ""}. Có cảnh báo giá lệch và nguồn của từng tin.`;
+    } catch { return null; }   // lỗi DB tạm thời: dùng câu mô tả cũ
+  })();
   if (trang > 1) {
     return {
       title: `${areaH1(deal, r.province, r.district, n, kind)} - Trang ${trang} | NhaDat Radar`,
@@ -145,9 +159,9 @@ export async function areaMeta(
   }
   return {
     title: areaTitle(deal, r.province, r.district, n, kind),
-    description,
+    description: moTaCoGia ?? description,
     alternates: { canonical: basePath },
-    robots: robotsTheoSoTin(n, nguong),
+    robots: { index: duocIndex, follow: true },
   };
 }
 
@@ -615,6 +629,12 @@ export default async function AreaLanding({
         <Link href={`/thong-ke?deal=${deal}&city=${encodeURIComponent(province)}`} className="text-brand">Thống kê giá ›</Link>
         <Link href="/dinh-gia" className="text-brand">Định giá nhanh ›</Link>
       </section>
+
+      {/* Điện thoại: thanh Gọi/Zalo dính đáy, hiện sau khi cuộn qua màn đầu (2/12) */}
+      <ThanhLienHeKhuVuc
+        nhan={`${deal === "ban" ? "Tìm mua" : "Tìm thuê"} ${kindWord ? kindWord.toLowerCase() : "nhà đất"} ở ${district ? tenKhuVucGon(district) : province}?`}
+        tinNhanZalo={`Chào Radar, mình đang cần tìm ${kindWord ? kindWord.toLowerCase() : "nhà đất"} ${dealWord.toLowerCase()} tại ${where}, tư vấn giúp mình nhé!`}
+      />
     </div>
   );
 }

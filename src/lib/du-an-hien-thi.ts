@@ -82,7 +82,7 @@ export type MucTrang = { id: string; label: string };
  * Thanh mục của trang dự án (kiểu Mogi: Hình ảnh | Giới thiệu | Thị trường | Mua bán - Cho thuê): CHỈ mục có nội dung thật,
  * đúng thứ tự trên trang. Dự án "vỏ" (chỉ có tên + ảnh) không bị thanh mục dẫn tới khối trống.
  */
-export function mucTrangDuAn(c: { moTa: boolean; tienIch: boolean; viTri: boolean; ban: boolean; thue: boolean; quanh: boolean; chuDauTu: boolean }): MucTrang[] {
+export function mucTrangDuAn(c: { moTa: boolean; tienIch: boolean; viTri: boolean; ban: boolean; thue: boolean; quanh: boolean; chuDauTu: boolean; hoiDap?: boolean }): MucTrang[] {
   const ds: [boolean, MucTrang][] = [
     [c.moTa, { id: "gioi-thieu", label: "Giới thiệu" }],
     [c.tienIch, { id: "tien-ich", label: "Tiện ích" }],
@@ -91,6 +91,138 @@ export function mucTrangDuAn(c: { moTa: boolean; tienIch: boolean; viTri: boolea
     [c.thue, { id: "cho-thue", label: "Cho thuê" }],
     [c.quanh, { id: "tin-quanh", label: "Tin quanh dự án" }],
     [c.chuDauTu, { id: "chu-dau-tu", label: "Chủ đầu tư" }],
+    [!!c.hoiDap, { id: "hoi-dap", label: "Hỏi đáp" }],
   ];
   return ds.filter(([co]) => co).map(([, m]) => m);
+}
+
+// ---------- SEO trang dự án (2/12/2026) ----------
+// Search Console 3 tháng: khách gõ tên dự án ("hiệp phước harbour view", "adi lucky home") và "giá <loại> <dự án>".
+// Kho dự án mỏng: mô tả trung vị 177 ký tự, 31% có giá, 42% có năm bàn giao, 53% có chủ đầu tư. Tiêu đề, mô tả và
+// câu hỏi thường gặp vì thế CHỈ dựng từ trường có thật của từng dự án và từ tin đang đăng, không viết câu chung chung.
+
+export type DuAnSeo = {
+  name: string;
+  investor?: string | null;
+  province?: string | null;
+  district?: string | null;
+  address?: string | null;
+  price_min?: number | null;
+  price_max?: number | null;
+  price_per_m2_text?: string | null;
+  handover?: string | null;
+};
+
+const boDau = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
+
+/**
+ * Khoá so khớp tên quận giữa kho dự án và cây khu vực của tin: hai nơi ghi khác nhau
+ * ("Thành Phố Dĩ An" / "TP. Dĩ An", "TP. Biên Hoà" / "TP. Biên Hòa", "Quận 9 (TP. Thủ Đức)" / "TP. Thủ Đức").
+ * Lấy phần trong ngoặc nếu có, bỏ dấu, bỏ tiền tố hành chính trừ khi theo sau là số ("quan-7" giữ nguyên).
+ */
+export function khoaQuan(s: string | null | undefined): string {
+  const t = String(s ?? "").trim();
+  const ngoac = t.match(/\(([^)]+)\)\s*$/);
+  return boDau(ngoac ? ngoac[1] : t)
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    .replace(/^(quan|huyen|thi-xa|thanh-pho|tp)-(?=\D)/, "");
+}
+
+/** Tên quận gọn để ghép vào tiêu đề: "Quận 9 (TP. Thủ Đức)" -> "Thủ Đức", "Huyện Nhà Bè" -> "Nhà Bè", "Quận 7" giữ nguyên. */
+export function quanGon(s: string | null | undefined): string {
+  const t = String(s ?? "").trim();
+  const ngoac = t.match(/\(([^)]+)\)\s*$/);
+  return (ngoac ? ngoac[1] : t).trim().replace(/^(Quận|Huyện|Thị xã|TP\.|Thành phố)\s+(?=\D)/i, "");
+}
+
+/** Địa chỉ đầy đủ không lặp: address của nguồn thường đã chứa quận/tỉnh. */
+export function diaChiDuAn(p: DuAnSeo): string {
+  const dc = boDau(p.address || "");
+  const co = (s?: string | null) => !!s && dc.includes(boDau(s));
+  // nguồn hay viết tắt "TPHCM" / "TP.HCM" ở cuối địa chỉ -> không nối thêm "Hồ Chí Minh"
+  const coTinh = co(p.province) || (boDau(p.province || "") === "ho chi minh" && /tp.?s*hcm/.test(dc));
+  return [p.address, co(p.district) ? null : p.district, coTinh ? null : p.province].filter(Boolean).join(", ");
+}
+
+const catTaiTu = (s: string, n: number) => {
+  const a = Array.from(s);
+  return a.length <= n ? s : `${a.slice(0, n - 1).join("").replace(/\s+\S*$/, "").trim()}…`;
+};
+
+/**
+ * Thẻ title: tên dự án đứng đầu (đúng chữ khách gõ), kèm quận, rồi tới các thứ trang THẬT SỰ có
+ * (giá bán, vị trí, chủ đầu tư, tiến độ). Dài quá 60 ký tự thì bỏ bớt từ cuối, cuối cùng mới cắt tên.
+ */
+export function tieuDeDuAn(p: DuAnSeo, toiDa = 60, duoi = " | Radar"): string {
+  const quan = quanGon(p.district);
+  const goc = quan && !boDau(p.name).includes(boDau(quan)) ? `${p.name} ${quan}` : p.name;
+  const y = [
+    p.price_min || p.price_max ? "giá bán" : null,
+    "vị trí",
+    tenChuDauTu(p.investor) ? "chủ đầu tư" : null,
+    p.handover ? "tiến độ" : null,
+  ].filter(Boolean) as string[];
+  const dai = (s: string) => Array.from(s).length;
+  for (let n = y.length; n >= 1; n--) {
+    const t = `${goc}: ${y.slice(0, n).join(", ")}${duoi}`;
+    if (dai(t) <= toiDa) return t;
+  }
+  return `${catTaiTu(goc, toiDa - dai(duoi))}${duoi}`;
+}
+
+/** Thẻ meta description: ghép từng câu có dữ liệu cho tới khi chạm ~160 ký tự, không lặp địa chỉ. */
+export function moTaDuAn(p: DuAnSeo, soTin = 0, toiDa = 160): string {
+  const cdt = tenChuDauTu(p.investor);
+  const noi = diaChiDuAn(p) || [p.district, p.province].filter(Boolean).join(", ");
+  const gia = p.price_min || p.price_max ? giaDuAn(p.price_min, p.price_max) : "";
+  const cau = [
+    noi ? `Dự án ${p.name} tại ${noi}.` : `Dự án ${p.name}.`,
+    cdt ? `Chủ đầu tư: ${cdt}.` : "",
+    gia ? `Giá ${gia.charAt(0).toLowerCase()}${gia.slice(1)}${p.price_per_m2_text ? ` (${p.price_per_m2_text})` : ""}.` : "",
+    p.handover ? `Bàn giao ${p.handover}.` : "",
+    soTin > 0 ? `${soTin} tin đang bán, cho thuê trong dự án.` : "",
+    "Xem vị trí, tiện ích và tin đăng quanh dự án.",
+  ].filter(Boolean);
+  let kq = cau[0];
+  for (const c of cau.slice(1)) if (Array.from(`${kq} ${c}`).length <= toiDa) kq = `${kq} ${c}`;
+  return catTaiTu(kq, toiDa);
+}
+
+export type GiaTin = { n: number; min: number; max: number };
+
+/**
+ * Câu hỏi thường gặp của trang dự án: chỉ hỏi câu mà dự án có dữ liệu để trả lời.
+ * `ban` / `thue`: khoảng giá của tin ĐANG ĐĂNG gắn với dự án (không phải tin quanh dự án).
+ */
+export function cauHoiDuAn(
+  p: DuAnSeo & { amenities?: string[] | null },
+  tin: { ban?: GiaTin | null; thue?: GiaTin | null } = {},
+  nhanTienIch: Record<string, string> = {},
+): { q: string; a: string }[] {
+  const kq: { q: string; a: string }[] = [];
+  const cdt = tenChuDauTu(p.investor);
+  const noi = diaChiDuAn(p);
+  const khoang = (g: GiaTin, deal: "ban" | "cho_thue") => g.min === g.max ? fmtPrice(g.min, deal) : `từ ${fmtPrice(g.min, deal)} đến ${fmtPrice(g.max, deal)}`;
+
+  if (noi) kq.push({ q: `${p.name} nằm ở đâu?`, a: `${p.name} nằm tại ${noi}.` });
+  if (cdt) kq.push({ q: `Chủ đầu tư ${p.name} là ai?`, a: `Chủ đầu tư của ${p.name} là ${cdt}.` });
+
+  const coGia = !!(p.price_min || p.price_max);
+  if (coGia || tin.ban) {
+    const phan = [
+      coGia ? `Giá tham khảo của dự án: ${giaDuAn(p.price_min, p.price_max).toLowerCase()}${p.price_per_m2_text ? ` (${p.price_per_m2_text})` : ""}.` : "",
+      tin.ban ? `NhaDat Radar đang có ${tin.ban.n} tin bán trong dự án, giá ${khoang(tin.ban, "ban")}.` : "",
+      "Giá từng căn thay đổi theo diện tích, tầng và hướng.",
+    ].filter(Boolean);
+    kq.push({ q: `Giá bán ${p.name} bao nhiêu?`, a: phan.join(" ") });
+  }
+  if (tin.thue) kq.push({
+    q: `Thuê nhà tại ${p.name} giá bao nhiêu?`,
+    a: `NhaDat Radar đang có ${tin.thue.n} tin cho thuê trong dự án, giá ${khoang(tin.thue, "cho_thue").replace(/\/th/g, "/tháng")}.`,
+  });
+  if (p.handover) kq.push({ q: `${p.name} bàn giao khi nào?`, a: `Thời điểm bàn giao theo thông tin của dự án: ${p.handover}.` });
+  // Nguồn cũ nhét cả dòng thông số vào mảng tiện ích ("Tên dự án: The EverRich 1.", "Tổng diện tích: 10.000m2.") -> chỉ nhận mục ngắn, không có dấu hai chấm
+  const ti = (p.amenities || []).map((a) => (nhanTienIch[a] || a).trim()).filter((a) => a && !a.includes(":") && Array.from(a).length <= 40);
+  if (ti.length >= 3) kq.push({ q: `${p.name} có những tiện ích gì?`, a: `Tiện ích nội khu gồm ${ti.slice(0, 8).join(", ").toLowerCase()}${ti.length > 8 ? ` và ${ti.length - 8} tiện ích khác` : ""}.` });
+  return kq;
 }

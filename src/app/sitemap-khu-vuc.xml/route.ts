@@ -6,7 +6,7 @@ import { dsQuanBaoCao } from "@/lib/bao-cao-gia";
 import { BAI_VIET } from "@/lib/bai-viet";
 import { DANH_SACH_DAI_HOC } from "@/lib/dai-hoc";
 import { DIEM_NEO } from "@/lib/diem-neo";
-import { NGUONG } from "@/lib/seo-index";
+import { NGUONG, duocIndexLoai } from "@/lib/seo-index";
 
 export const revalidate = 43200;
 
@@ -23,12 +23,12 @@ export async function GET() {
       for (const deal of ["ban", "cho_thue"] as const) {
         if (c[deal] >= NGUONG.tinh) muc.push({ url: SITE + areaPath(deal, p), changefreq: "daily", priority: 0.8 });
         for (const [k, kc] of Object.entries(c.kinds || {})) {
-          if (KIND_SLUG[k] && kc[deal] >= NGUONG.loai) muc.push({ url: SITE + areaPath(deal, p, null, k), changefreq: "daily", priority: 0.75 });
+          if (KIND_SLUG[k] && duocIndexLoai(areaPath(deal, p, null, k), kc[deal])) muc.push({ url: SITE + areaPath(deal, p, null, k), changefreq: "daily", priority: 0.75 });
         }
         for (const [d, dc] of Object.entries(c.districts)) {
           if (dc[deal] >= NGUONG.quan) muc.push({ url: SITE + areaPath(deal, p, d), changefreq: "daily", priority: 0.7 });
           for (const [k, kc] of Object.entries(dc.kinds || {})) {
-            if (KIND_SLUG[k] && kc[deal] >= NGUONG.loai) muc.push({ url: SITE + areaPath(deal, p, d, k), changefreq: "daily", priority: 0.65 });
+            if (KIND_SLUG[k] && duocIndexLoai(areaPath(deal, p, d, k), kc[deal])) muc.push({ url: SITE + areaPath(deal, p, d, k), changefreq: "daily", priority: 0.65 });
           }
         }
       }

@@ -4,11 +4,31 @@
 export const NGUONG = {
   tinh: 5,
   quan: 5,
-  loai: 8,
+  loai: 5,   // 2/12: 8 -> 5 (bằng ngưỡng quận). Đo trên cây khu vực: thêm 50 trang loại BĐS (230 -> 280), trang nào cũng có khối giá thị trường
   boLoc: 15,
   diemNeo: 40,
   duAn: 3,
+  giu: 3,    // sàn cho các trang trong GIU_INDEX
 } as const;
+
+/**
+ * Trang loại BĐS đã có lượt hiển thị trên Google (Search Console 3 tháng tới 30/11/2026) nhưng số tin dao động
+ * quanh ngưỡng. 2/12: /nha-dat-cho-thue/ho-chi-minh/quan-4/nha (876 lượt hiển thị, vị trí 10,8 - trang kéo hiển thị
+ * nhiều nhất site) tụt còn 5 tin < ngưỡng 8 nên thành noindex. Mỗi lần lật index/noindex Google bỏ trang rồi mất
+ * vài tuần mới lấy lại, nên các trang này giữ index khi còn >= NGUONG.giu tin.
+ * Cập nhật: Search Console > Hiệu suất > Trang, lấy trang loại BĐS có nhiều lượt hiển thị mà ít tin.
+ */
+export const GIU_INDEX: ReadonlySet<string> = new Set([
+  "/nha-dat-cho-thue/ho-chi-minh/quan-4/nha",
+  "/nha-dat-cho-thue/ho-chi-minh/quan-binh-tan/nha",
+  "/nha-dat-cho-thue/ho-chi-minh/quan-8/phong-tro",
+  "/nha-dat-ban/ho-chi-minh/quan-7/nha",
+]);
+
+/** Trang loại BĐS (tỉnh/quận + loại) có được index không - metadata và sitemap PHẢI cùng gọi hàm này. */
+export function duocIndexLoai(duongDan: string, n: number) {
+  return n >= NGUONG.loai || (GIU_INDEX.has(duongDan) && n >= NGUONG.giu);
+}
 
 export function robotsTheoSoTin(n: number, nguong: number) {
   return n >= nguong ? { index: true, follow: true } : { index: false, follow: true };
