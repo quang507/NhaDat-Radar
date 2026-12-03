@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { laBaiMoiGioiTimHang, khoaQuan, locCanKhop, soanTheMoiGioi, soanTinHopTac, khoaTrung } from "../../crawler/san-moi-gioi.mjs";
+import { laBaiMoiGioiTimHang, khoaQuan, locCanKhop, soanTinHopTac, khoaTrung } from "../../crawler/san-moi-gioi.mjs";
 import { laBaiTimPhong } from "../../crawler/khach-tim.mjs";
 
 // 14/11: bài môi giới tìm hàng hộ khách (lấy từ log bot Zalo máy 146, 5-14/11) - trước đây bị bỏ
@@ -59,22 +59,12 @@ test("locCanKhop: khớp đúng số phòng ngủ (lỗi chạy thử 14/11: kh�
   expect(ids("Khách cần studio hoặc gác")).toEqual(["g1"]);
 });
 
-test("thẻ admin và câu mời hợp tác: có mã K, mã phòng, link, không có ngoặc vuông hay gạch dài", () => {
+test("câu mời hợp tác: có link, chia hoa hồng, không có ngoặc vuông hay gạch dài", () => {
   const canKhop = [can("a1b2c3d4-e5f6-0000-0000-000000000000", "Quận 7", 9_000_000)];
-  const the = soanTheMoiGioi({ senderName: "Jenny", tenNhom: "CĐ Môi Giới", text: "Khách em cần studio Q7 9tr", nhuCau: { tom_tat: "Studio Q7 khoảng 9 triệu" }, canKhop, ma: "K1234" });
-  expect(the).toContain("Jenny");
-  expect(the).toContain("RHA1B2C3");
-  expect(the).toContain('"K1234 1"');
-
-  // Kiểm tra trường hợp bot tự động gửi câu mời hợp tác (daGui = true): tuyệt đối không còn dòng lệnh bắt gõ
-  const theDaGui = soanTheMoiGioi({ senderName: "Jenny", tenNhom: "CĐ Môi Giới", text: "Khách em cần studio Q7 9tr", nhuCau: { tom_tat: "Studio Q7 khoảng 9 triệu" }, canKhop, ma: "K1234", daGui: true });
-  expect(theDaGui).toContain("Bot đã tự gửi câu mời hợp tác qua tin riêng 1-1");
-  expect(theDaGui).not.toContain('"K1234 1"');
-
   const moi = soanTinHopTac({ senderName: "Jenny", canKhop });
   expect(moi).toContain("https://nhadatradar.com/listings/a1b2c3d4-e5f6-0000-0000-000000000000");
   expect(moi).toContain("chia hoa hồng");
-  expect(moi).not.toMatch(/\[[^\]]+\]|—/); // "K1234 1" bị chặn nếu gợi ý còn [..]; Humanizer cấm gạch dài
+  expect(moi).not.toMatch(/\[[^\]]+\]|—/); // Humanizer cấm ngoặc giật tít và gạch dài
 });
 
 test("khoaTrung: cùng người cùng bài dán nhiều nhóm thì trùng khoá", () => {

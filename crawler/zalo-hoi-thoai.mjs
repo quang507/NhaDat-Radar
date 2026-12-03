@@ -10,7 +10,7 @@
 
 export const LOAI = "zalo_hoi_thoai";
 const NGAY = 24 * 60 * 60_000;
-export const NGUOI_GIU_MS = NGAY;      // người thật nhắn -> bot im 24 giờ (hoặc tới khi admin trả lệnh "bot")
+export const NGUOI_GIU_MS = NGAY;      // người thật nhắn -> bot im 24 giờ (24 giờ kể từ tin người thật gần nhất)
 const SO_TIN_GIU = 20;
 const HET_HAN_MS = 30 * NGAY;
 
@@ -21,12 +21,7 @@ export function hoiThoaiMoi(uid) {
     che_do: "bot",          // "bot" | "nguoi"
     nguoi_luc: null,        // lần cuối người thật nhắn khách
     tin: [],                // [{ vai: "khach"|"nguoi"|"bot", chu, kieu, luc }]
-    cho_tu: null,           // tin khách CHƯA ai trả lời sớm nhất (ms) - mốc nhắc việc
-    nhac_luc: null,         // đã nhắc admin cho lượt chờ hiện tại
-    khan_luc: null,         // lần cuối báo khẩn
-    the_luc: null,          // lần cuối gửi thẻ thường
-    lead_bao: {},           // listing_id -> ms đã báo lead
-    goi_y: [],              // gợi ý trong thẻ gần nhất (để "K1234 2" lấy đúng câu)
+    cho_tu: null,           // tin khách CHƯA ai trả lời sớm nhất (ms)
     da_chao: false,
   };
 }
@@ -44,7 +39,7 @@ export function themTin(h, vai, chu, kieu = "chu", luc = Date.now()) {
   if (h.tin.length > SO_TIN_GIU) h.tin.splice(0, h.tin.length - SO_TIN_GIU);
   let choTu = null;
   for (const t of h.tin) choTu = t.vai === "khach" ? (choTu ?? t.luc) : null;
-  if (choTu !== h.cho_tu) { h.cho_tu = choTu; h.nhac_luc = null; }
+  h.cho_tu = choTu;
   return h;
 }
 
@@ -54,17 +49,11 @@ export function nguoiNhan(h, luc = Date.now()) {
   return h;
 }
 
-export function traChoBot(h) {
-  h.che_do = "bot";
-  h.nguoi_luc = null;
-  return h;
-}
-
 export function dangDoNguoi(h, luc = Date.now()) {
   return h.che_do === "nguoi" && h.nguoi_luc != null && luc - h.nguoi_luc < NGUOI_GIU_MS;
 }
 
-/** Mã thẻ admin gõ lại: "K" + 4 số cuối uid - suy ra từ uid nên không cần bảng tra, restart vẫn đúng */
+/** Mã ngắn của khách để đọc log: "K" + 4 số cuối uid */
 export const maThe = (uid) => "K" + String(uid).slice(-4);
 
 export function taoKhoHoiThoai({ sb, now = () => Date.now(), log = console }) {
@@ -105,17 +94,5 @@ export function taoKhoHoiThoai({ sb, now = () => Date.now(), log = console }) {
     } catch (e) { loiDB("ghi", e); }
   }
 
-  /** Mã thẻ -> các uid khớp 4 số cuối (thường 1; >1 thì admin phải gõ thêm số) */
-  async function timTheoMa(ma) {
-    const duoi = String(ma).replace(/^k/i, "");
-    if (!/^\d{4,}$/.test(duoi)) return [];
-    const khop = new Set([...dem.keys()].filter((u) => u.endsWith(duoi)));
-    try {
-      const { data } = await sb.from("bot_state").select("thread").eq("loai", LOAI).like("thread", `%${duoi}`).limit(10);
-      for (const r of data ?? []) khop.add(r.thread);
-    } catch (e) { loiDB("tìm mã", e); }
-    return [...khop];
-  }
-
-  return { napTatCa, lay, luu, timTheoMa, tatCa: () => [...dem.values()] };
+  return { napTatCa, lay, luu, tatCa: () => [...dem.values()] };
 }

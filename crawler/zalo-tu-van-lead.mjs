@@ -1,9 +1,9 @@
 // ============================================================================
 //  TƯ VẤN KHÁCH ZALO 1-1 (thiết kế lại 1/11 sau sự cố "bot chào lại khách đang hỏi phí").
 //
-//  Mô hình: BOT LÀ TRỢ LÝ CỦA NGƯỜI, không phải người trả lời.
-//    khách nhắn -> luật cứng + AI phân loại (AI không bao giờ nói thẳng với khách)
-//               -> thẻ báo admin kèm 2-3 câu nháp -> admin gõ "K1234 2" là bot gửi câu đó.
+//  Mô hình: khách nhắn -> luật cứng + AI phân loại (AI không bao giờ nói thẳng với khách)
+//    -> bot tự trả lời nếu đủ điều kiện, còn lại im để người thật chat tay. Không còn thẻ báo
+//    hay lệnh "K1234 ..." cho admin (gỡ 4/12/2026).
 //  Bot chỉ được TỰ trả lời (cờ ZALO_AUTO_REPLY_KHACH=true) khi đủ CẢ: chưa có người nhận,
 //  không có tín hiệu cần người, AI chắc chắn khách chỉ hỏi dữ kiện, và MỌI dữ kiện khách hỏi
 //  có sẵn trong DB của đúng căn đó. Câu tự trả lời ráp từ DB, không do AI viết, không có giá
@@ -13,14 +13,11 @@
 //  Thành phần:
 //    zalo-hoi-thoai.mjs  trạng thái hội thoại bền qua restart (bot_state)
 //    zalo-gui.mjs        cổng gửi duy nhất: nhận tiếng vọng, hạn mức, giãn cách
-//    file này            hàm thuần (luật, prompt, quyết định, soạn thẻ) + bộ điều phối
+//    file này            hàm thuần (luật, prompt, quyết định) + bộ điều phối
 // ============================================================================
 import { trongGioIm } from "./zalo-gui.mjs";
-import { themTin, nguoiNhan, traChoBot, dangDoNguoi, maThe } from "./zalo-hoi-thoai.mjs";
-import { nhanDienCauHoiPhongThuy, dinhDangPhongThuyChat } from "./phong-thuy.mjs";
+import { themTin, nguoiNhan, dangDoNguoi, maThe } from "./zalo-hoi-thoai.mjs";
 
-// Zalo nhận thẻ báo của admin (0346689460)
-export const ADMIN_ZALO_UID = process.env.ZALO_ADMIN_UID || "199426642744249709";
 // Hotline và Zalo tư vấn duy nhất của Radar (docs/QUY-TRINH-PHAN-PHOI-MARKETING.md)
 export const HOTLINE = "0387 365 020";
 export const HOTLINE_NAME = "Lê Quang";
@@ -30,10 +27,7 @@ const SITE_URL = "https://nhadatradar.com";
 
 const PHUT = 60_000;
 const NGUONG_TIN_CAY = 0.75;
-const KHAN_LAP_MS = 10 * PHUT;      // báo khẩn tối đa 1 lần / 10 phút / khách
-const NGUOI_TRONG_CUOC_MS = 30 * PHUT; // người nhắn trong 30 phút gần nhất = đang theo cuộc, khỏi báo thẻ
-const NHAC_SAU_MS = { bot: 5 * PHUT, nguoi: 10 * PHUT }; // khách chờ quá lâu chưa ai trả lời -> nhắc
-const NHAC_TOI_DA_MS = 12 * 60 * PHUT; // tin chờ quá 12 giờ (qua đêm vẫn kịp nhắc lúc 7h) thì thôi nhắc
+const NGUOI_TRONG_CUOC_MS = 30 * PHUT; // người nhắn trong 30 phút gần nhất = đang theo cuộc, khỏi tốn lượt AI
 
 // ---------------------------------------------------------------------------
 //  Dữ kiện phòng
@@ -166,7 +160,6 @@ export function tinHieuCung(text, kieu = "chu") {
 // ---------------------------------------------------------------------------
 export const Y_DINH = ["nghi_bot", "phan_nan", "hen_xem", "dat_coc_hop_dong", "mac_ca", "goi_nguoi",
   "hoi_thong_tin", "tim_phong", "chao_hoi", "cam_on_ket_thuc", "khac"];
-const Y_DINH_KHAN = new Set(["nghi_bot", "phan_nan", "hen_xem", "goi_nguoi"]);
 const Y_DINH_CAN_NGUOI = new Set(["nghi_bot", "phan_nan", "hen_xem", "dat_coc_hop_dong", "mac_ca", "goi_nguoi", "khac"]);
 // khoá trả được từ bảng dữ kiện / khoá luôn cần người hỏi lại chủ
 const HOI_VE_DU_KIEN = ["gia", "dien_tich", "loai_phong", "noi_that", "tien_ich", "khu_vuc", "dien", "nuoc", "phi_quan_ly", "gui_xe", "coc", "chi_phi"];
@@ -395,13 +388,11 @@ export function goiYPhiNgonNgu({ kieu, facts, isEn = false, tinGanNhat = "" }) {
 // ---------------------------------------------------------------------------
 /**
  * h: hội thoại (đã ghi tin mới) · pl: phân loại AI đã chuẩn hoá hoặc null · cung: tinHieuCung
- * cuaSoMoi: tin này mở một lượt chờ mới (trước đó không có tin khách nào đang chờ)
- * doiCan: khách vừa chuyển sang hỏi căn khác
+ * Trả { tuTraLoi, laChao, canNguoi, ketThuc }: bot chỉ tự trả lời khi chưa có người nhận cuộc chat,
+ * không có tín hiệu cần người và đủ tin cậy; còn lại im.
  */
-export function quyetDinh({ h, pl, cung, facts, luc, tuDong, cuaSoMoi = false, doiCan = false, kieu = "chu" }) {
+export function quyetDinh({ h, pl, cung, facts, luc, tuDong, kieu = "chu" }) {
   const nguoi = dangDoNguoi(h, luc);
-  const nguoiTrongCuoc = nguoi && luc - h.nguoi_luc < NGUOI_TRONG_CUOC_MS;
-  const khan = cung.khan || !!pl?.khan || Y_DINH_KHAN.has(pl?.y_dinh);
   const canNguoi = cung.can_nguoi || !pl || Y_DINH_CAN_NGUOI.has(pl.y_dinh) || pl.do_tin_cay < NGUONG_TIN_CAY;
   const isEn = pl?.ngon_ngu === "en";
 
@@ -435,80 +426,8 @@ export function quyetDinh({ h, pl, cung, facts, luc, tuDong, cuaSoMoi = false, d
   }
 
   const ketThuc = pl?.y_dinh === "cam_on_ket_thuc" && !cung.can_nguoi;
-  const leadMoi = !!facts && !h.lead_bao?.[facts.id];
-  let baoAdmin = null;
-
-  // QUY TẮC CỨNG: Người thật đã tiếp nhận -> Tuyệt đối không gửi bất kỳ thẻ báo nào về số chính nữa
-  if (nguoi) {
-    baoAdmin = null;
-  } else if (khan && !(h.khan_luc && luc - h.khan_luc < KHAN_LAP_MS)) {
-    baoAdmin = "khan";
-  } else if (ketThuc) {
-    baoAdmin = null;
-  } else if (["cuoc_goi", "giong_noi", "anh"].includes(kieu)) {
-    baoAdmin = khan ? "khan" : "thuong";
-  } else if (laChao) {
-    // VỪA CHÀO VỪA BÁO ADMIN (ngay khi bot chào khách thì cũng bắn thẻ báo cho anh)
-    baoAdmin = khan ? "khan" : "thuong";
-  } else if (tuTraLoi) {
-    baoAdmin = leadMoi ? "thuong" : null;
-  } else if (cuaSoMoi || doiCan || leadMoi || kieu === "sticker") {
-    baoAdmin = "thuong";
-  }
-
-  return { tuTraLoi, laChao, baoAdmin, khan, canNguoi, ketThuc };
+  return { tuTraLoi, laChao, canNguoi, ketThuc };
 }
-
-// ---------------------------------------------------------------------------
-//  Thẻ cho admin + lệnh admin
-// ---------------------------------------------------------------------------
-const LY_DO_DOC = { nghi_bot: "khách nghi đang nói với bot", hen_xem: "khách muốn xem phòng / đang ở gần",
-  phan_nan: "khách đang bực", goi_nguoi: "khách đang gọi người", mac_ca: "khách mặc cả",
-  dat_coc_hop_dong: "khách hỏi cọc / hợp đồng", gui_anh: "khách gửi ảnh",
-  gui_giong_noi: "khách gửi tin thoại", gui_sticker: "khách gửi sticker/icon",
-  gui_cuoc_goi: "khách vừa gọi điện / lỡ cuộc gọi" };
-
-export function soanThe({ h, phong, facts, pl, cung, muc, luc, botDaTraLoi = null }) {
-  const ma = maThe(h.uid);
-  const dau = muc === "khan" ? "🚨" : "💬";
-  const infoCan = facts ? ` (${facts.ma}${facts.gia ? ` · ${facts.gia}` : ""})` : "";
-  const dong = [`${dau} ${ma} · ${h.ten || "Khách Zalo"}${infoCan}`];
-
-  // Tình hình
-  const lyDo = [...(cung?.ly_do || []).map((x) => LY_DO_DOC[x] || x), pl?.tom_tat].filter(Boolean);
-  if (lyDo.length) {
-    dong.push(`Tình hình: ${lyDo.join(" · ")}`);
-  }
-
-  const choTra = [];
-  for (let i = h.tin.length - 1; i >= 0 && h.tin[i].vai === "khach" && choTra.length < 2; i--) {
-    const chu = moTaTin(h.tin[i].chu, h.tin[i].kieu);
-    if (chu) choTra.unshift(chu);
-  }
-  if (choTra.length) dong.push("Khách:", ...choTra.map((c) => `  "${c.slice(0, 150)}"`));
-
-  if (botDaTraLoi) {
-    dong.push(`Bot đã rep: "${botDaTraLoi.slice(0, 150)}"`);
-  }
-
-  if (h.goi_y?.length) dong.push("Gợi ý:", ...h.goi_y.slice(0, 2).map((g, i) => `${i + 1}. ${g}`));
-  dong.push(`👉 Gõ: ${ma} 1 (hoặc <câu>) · ${ma} nhận`);
-  return dong.join("\n");
-}
-
-/** "K1234 2" | "K1234 bot" | "K1234 im" | "K1234 nhận" | "K1234 ok" | "K1234 <câu>" */
-export function docLenhAdmin(text) {
-  const m = String(text || "").trim().match(/^k(\d{4,})\b\s*([\s\S]*)$/i);
-  if (!m) return null;
-  const ma = "K" + m[1], phan = m[2].trim();
-  if (!phan) return { ma, lenh: "thieu" };
-  if (/^[1-9]$/.test(phan)) return { ma, lenh: "chon", so: Number(phan) };
-  if (/^bot$/i.test(phan)) return { ma, lenh: "bot" };
-  if (/^(im|nguoi|người|ok|nhan|nhận|tiep nhan|tiếp nhận|da nhan|đã nhận)$/i.test(phan)) return { ma, lenh: "im" };
-  return { ma, lenh: "gui", noiDung: phan };
-}
-
-const HUONG_DAN = `Lệnh: "K1234 nhận" hoặc chat tay để bot không báo thẻ · "K1234 1" gửi gợi ý 1 · "K1234 <câu>" gửi câu đó cho khách · "K1234 bot" giao lại cho bot.`;
 
 // ---------------------------------------------------------------------------
 //  Bộ điều phối
@@ -517,31 +436,25 @@ const HUONG_DAN = `Lệnh: "K1234 nhận" hoặc chat tay để bot không báo 
  * sb: Supabase service role · kho: taoKhoHoiThoai · cong: taoCongGui
  * goiAI(prompt) -> Promise<object|null>
  */
-export function taoTuVan({ sb, kho, cong, goiAI, adminUid = ADMIN_ZALO_UID, tuDong = BOT_TU_DONG_TRA_LOI_KHACH, now = () => Date.now(), log = console }) {
-  adminUid = String(adminUid);
-
-  const baoAdmin = (text) => cong.gui(adminUid, text, { loai: "admin" })
-    .then((r) => { if (!r.ok) log.error(`[tư vấn] thẻ admin không gửi được: ${r.lyDo}`); return r; });
-
+export function taoTuVan({ sb, kho, cong, goiAI, tuDong = BOT_TU_DONG_TRA_LOI_KHACH, now = () => Date.now(), log = console }) {
   async function phongCua(h, chu) {
     const dd = trichXuatDinhDanh(chu);
     if (dd) {
       const p = await traCuuPhong(sb, dd).catch(() => null);
-      if (p) return { phong: p, doiCan: h.listing_id !== p.tin.id };
+      if (p) return p;
     }
-    if (h.listing_id) return { phong: await traCuuPhong(sb, { kieu: "uuid", giaTri: h.listing_id }).catch(() => null), doiCan: false };
-    return { phong: null, doiCan: false };
+    if (h.listing_id) return await traCuuPhong(sb, { kieu: "uuid", giaTri: h.listing_id }).catch(() => null);
+    return null;
   }
 
   async function khachNhan({ uid, ten, chu, kieu = "chu" }) {
-    if (!uid || String(uid) === adminUid) return;
+    if (!uid) return;
     const luc = now();
     const h = await kho.lay(uid);
     if (ten) h.ten = ten;
-    const cuaSoMoi = h.cho_tu == null;
     themTin(h, "khach", chu, kieu, luc);
 
-    const { phong, doiCan } = await phongCua(h, chu);
+    const phong = await phongCua(h, chu);
     if (phong) h.listing_id = phong.tin.id;
     const facts = phong ? factsTuTin(phong.tin, phong.roHang) : null;
     const cung = tinHieuCung(chu, kieu);
@@ -555,17 +468,17 @@ export function taoTuVan({ sb, kho, cong, goiAI, adminUid = ADMIN_ZALO_UID, tuDo
       }
     }
 
-    // người đang theo cuộc thì khỏi tốn lượt AI (bot im, thẻ không gửi)
+    // người đang theo cuộc thì khỏi tốn lượt AI (bot im)
     const nguoiTrongCuoc = dangDoNguoi(h, luc) && luc - h.nguoi_luc < NGUOI_TRONG_CUOC_MS;
     const tinMoiAI = chu || (tinChuGanNhat ? `[${kieu}] (Khách vừa hỏi: "${tinChuGanNhat}")` : `[${kieu}]`);
     const pl = !nguoiTrongCuoc && tinMoiAI
       ? chuanHoaPhanLoai(await goiAI(taoPromptPhanLoai({ tin: h.tin, facts, tinMoi: tinMoiAI })).catch(() => null))
       : null;
 
-    const qd = quyetDinh({ h, pl, cung, facts, luc, tuDong, cuaSoMoi, doiCan, kieu });
-    log.log(`[tư vấn] ${maThe(uid)} ${pl?.y_dinh || "-"}${pl ? ` (${pl.do_tin_cay})` : ""} luật:[${cung.ly_do}] -> ${qd.tuTraLoi ? "bot trả lời" : "bot im"}, thẻ ${qd.baoAdmin || "không"}`);
+    const qd = quyetDinh({ h, pl, cung, facts, luc, tuDong, kieu });
+    log.log(`[tư vấn] ${maThe(uid)} ${pl?.y_dinh || "-"}${pl ? ` (${pl.do_tin_cay})` : ""} luật:[${cung.ly_do}] -> ${qd.tuTraLoi ? "bot trả lời" : "bot im"}`);
 
-    if (qd.ketThuc) { h.cho_tu = null; h.nhac_luc = null; }
+    if (qd.ketThuc) h.cho_tu = null;
     if (qd.tuTraLoi) {
       if (qd.laChao) h.da_chao = true;
       // không await: gửi có giãn cách gõ phím, hàng đợi sự kiện listener không phải chờ
@@ -575,38 +488,12 @@ export function taoTuVan({ sb, kho, cong, goiAI, adminUid = ADMIN_ZALO_UID, tuDo
         await kho.luu(h);
       });
     }
-    const nhap = facts && pl?.y_dinh === "hoi_thong_tin" ? soanTraLoiTuFacts(pl.hoi_ve, facts, pl.ngon_ngu === "en") : null;
-    let danhSachGoiY = [...new Set([nhap, ...locNhapTheoNguCanh(pl?.goi_y || [], pl, h)].filter(Boolean))];
-    const ptCheck = nhanDienCauHoiPhongThuy(chu || tinChuGanNhat);
-    if (ptCheck.laPhongThuy && ptCheck.namSinh) {
-      const cauPt = dinhDangPhongThuyChat(ptCheck.namSinh, ptCheck.gioiTinh, ptCheck.huongNha);
-      if (cauPt) danhSachGoiY.unshift(cauPt);
-    }
-    if (!danhSachGoiY.length && kieu !== "chu") {
-      danhSachGoiY = goiYPhiNgonNgu({ kieu, facts, isEn: pl?.ngon_ngu === "en", tinGanNhat: tinChuGanNhat });
-    }
-    // Lưới an toàn: nếu khách vừa hỏi về nước/điện/xe mà gợi ý chưa có câu trả lời trực tiếp
-    if (facts && tinChuGanNhat) {
-      const tg = tinChuGanNhat.toLowerCase();
-      if (/(nước|nuoc|20k|khối)/i.test(tg) && facts.nuoc && !danhSachGoiY.some((g) => g.includes(facts.nuoc))) {
-        danhSachGoiY.unshift(`Dạ tiền nước căn ${facts.ma} là ${facts.nuoc} á bạn, chiều nay hoặc tối nay bạn tiện ghé xem phòng nha?`);
-      } else if (/(điện|dien|kwh)/i.test(tg) && facts.dien && !danhSachGoiY.some((g) => g.includes(facts.dien))) {
-        danhSachGoiY.unshift(`Dạ tiền điện căn ${facts.ma} là ${facts.dien} nha bạn, bạn muốn ghé xem thực tế không ạ?`);
-      }
-    }
-    h.goi_y = danhSachGoiY.slice(0, 3);
-
-    if (qd.baoAdmin) {
-      if (qd.baoAdmin === "khan") h.khan_luc = luc; else h.the_luc = luc;
-      if (facts) h.lead_bao = { ...h.lead_bao, [facts.id]: luc };
-      baoAdmin(soanThe({ h, phong, facts, pl, cung, muc: qd.baoAdmin, luc, botDaTraLoi: qd.tuTraLoi }));
-    }
     await kho.luu(h);
   }
 
   /** Tin tài khoản bot tự gửi trong chat 1-1: tiếng vọng của bot, hoặc người thật chat tay */
   async function tuGuiNhan({ uid, chu, kieu = "chu" }) {
-    if (!uid || String(uid) === adminUid) return;
+    if (!uid) return;
     if (kieu === "chu" && cong.laTiengVong(uid, chu)) return;
     const luc = now();
     const h = await kho.lay(uid);
@@ -616,40 +503,7 @@ export function taoTuVan({ sb, kho, cong, goiAI, adminUid = ADMIN_ZALO_UID, tuDo
     await kho.luu(h);
   }
 
-  /** Tin từ Zalo admin gửi tới tài khoản bot */
-  async function adminNhan({ chu }) {
-    const lenh = docLenhAdmin(chu);
-    if (!lenh) return; // admin nói chuyện thường, không phải lệnh
-    if (lenh.lenh === "thieu") return void baoAdmin(HUONG_DAN);
-    const uids = await kho.timTheoMa(lenh.ma);
-    if (!uids.length) return void baoAdmin(`Không thấy hội thoại ${lenh.ma}.`);
-    if (uids.length > 1) return void baoAdmin(`${lenh.ma} trùng ${uids.length} khách, gõ thêm số cuối: ${uids.map((u) => "K" + u.slice(-7)).join(", ")}`);
-    const h = await kho.lay(uids[0]);
-    const luc = now();
-
-    if (lenh.lenh === "bot") { traChoBot(h); await kho.luu(h); return void baoAdmin(`✓ ${lenh.ma} giao lại cho bot.`); }
-    if (lenh.lenh === "im") { nguoiNhan(h, luc); await kho.luu(h); return void baoAdmin(`✓ ${lenh.ma} đã chuyển sang người thật tiếp nhận, bot sẽ không gửi báo về số chính nữa.`); }
-
-    let noiDung = lenh.noiDung;
-    if (lenh.lenh === "chon") {
-      noiDung = h.goi_y?.[lenh.so - 1];
-      if (!noiDung) return void baoAdmin(`${lenh.ma} không có gợi ý số ${lenh.so}.`);
-      if (/\[[^\]]+\]/.test(noiDung)) return void baoAdmin(`Gợi ý ${lenh.so} còn chỗ trống [..]. Gõ "${lenh.ma} <câu đầy đủ>" để gửi.`);
-    }
-    const r = await cong.gui(h.uid, noiDung, { loai: "khach_admin" });
-    if (!r.ok) return void baoAdmin(`✗ ${lenh.ma} chưa gửi được (${r.lyDo}).`);
-    themTin(h, "nguoi", noiDung, "chu", now());
-    nguoiNhan(h, now());
-    await kho.luu(h);
-    baoAdmin(`✓ Đã gửi ${lenh.ma}.`);
-  }
-
-  /** ĐÃ TẮT thông báo nhắc việc theo yêu cầu user (chỉ báo 1 tin duy nhất lúc khách nhắn, không báo thời gian, không spam thẻ) */
-  async function nhacViec() {
-    return;
-  }
-
-  return { khachNhan, tuGuiNhan, adminNhan, nhacViec };
+  return { khachNhan, tuGuiNhan };
 }
 
 /** Soạn nội dung rep nhóm + tin riêng 1-1 khi săn được khách tìm phòng trong group */

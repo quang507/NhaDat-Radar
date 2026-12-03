@@ -1,5 +1,5 @@
 // ============================================================================
-//  CỔNG GỬI TIN 1-1 DUY NHẤT (1/11) - mọi tin bot gửi cho khách hoặc admin đều đi qua đây.
+//  CỔNG GỬI TIN 1-1 DUY NHẤT (1/11) - mọi tin bot gửi cho khách hoặc môi giới đều đi qua đây.
 //
 //  Vì sao có cổng riêng:
 //  1. TIẾNG VỌNG: listener không còn chạy --no-self, nên tin bot vừa gửi quay về như tin "tự
@@ -15,11 +15,10 @@
 const PHUT = 60_000;
 const GIO = 60 * PHUT;
 
-// loai: "khach_tu_dong" (bot tự trả lời) | "khach_admin" (admin chọn qua lệnh K####) | "admin" (thẻ báo admin)
+// loai: "khach_tu_dong" (bot tự gửi cho khách hoặc môi giới)
 const MAC_DINH = {
   tiengVongMs: 5 * PHUT,
-  khachMoiGio: 40,          // tổng tin gửi khách / giờ (cả tự động lẫn admin chọn)
-  adminMoiGio: 60,          // thẻ báo admin / giờ
+  khachMoiGio: 40,          // tổng tin bot gửi khách / giờ
   tuDongMoiKhachMoiGio: 3,  // bot tự trả lời 1 khách / giờ
   gioIm: [23, 7],           // [từ, đến) giờ VN: bot không tự nhắn khách
 };
@@ -36,8 +35,7 @@ export function trongGioIm(ms, [tu, den] = MAC_DINH.gioIm) {
 }
 
 /** Thời gian chờ như người gõ: câu dài chờ lâu hơn, có độ lệch ngẫu nhiên */
-export function thoiGianGo(text, loai, rand = Math.random) {
-  if (loai === "admin") return 300 + Math.round(rand() * 900);
+export function thoiGianGo(text, rand = Math.random) {
   return 2500 + Math.min(chuanHoaChu(text).length * 45, 12_000) + Math.round(rand() * 2500);
 }
 
@@ -49,7 +47,7 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
   const ch = { ...MAC_DINH, ...cauHinh };
   const soGui = new Map();      // thread -> [{ chu, luc }] (tiếng vọng)
   const daGui24h = new Map();   // thread -> [{ chu, luc }] (chống lặp câu tự động)
-  const dauKhach = [], dauAdmin = [];
+  const dauKhach = [];
   const dauTuDong = new Map();  // thread -> [luc]
   let hangDoi = Promise.resolve();
 
@@ -68,7 +66,6 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
   /** Kiểm tra luật trước khi xếp hàng; trả lý do từ chối hoặc null */
   function lyDoChan(thread, chu, loai, luc) {
     if (!chu) return "rong";
-    if (loai === "admin") return conTrong(dauAdmin, GIO, luc).length >= ch.adminMoiGio ? "vuot_han_admin" : null;
     if (conTrong(dauKhach, GIO, luc).length >= ch.khachMoiGio) return "vuot_han_toan_nick";
     if (loai === "khach_tu_dong") {
       if (trongGioIm(luc, ch.gioIm)) return "gio_im";
@@ -88,13 +85,10 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
     // Giữ chỗ trong hạn mức NGAY lúc xếp hàng (tin đang chờ gõ cũng phải tính), trả lại nếu gửi lỗi
     const giuCho = [];
     const giu = (arr) => { arr.push(luc0); giuCho.push(arr); };
-    if (loai === "admin") giu(dauAdmin);
-    else {
-      giu(dauKhach);
-      if (loai === "khach_tu_dong") { if (!dauTuDong.has(thread)) dauTuDong.set(thread, []); giu(dauTuDong.get(thread)); }
-      const ds = (daGui24h.get(thread) || []).filter((x) => luc0 - x.luc < 24 * GIO);
-      daGui24h.set(thread, [...ds, { chu, luc: luc0 }]);
-    }
+    giu(dauKhach);
+    if (loai === "khach_tu_dong") { if (!dauTuDong.has(thread)) dauTuDong.set(thread, []); giu(dauTuDong.get(thread)); }
+    const ds = (daGui24h.get(thread) || []).filter((x) => luc0 - x.luc < 24 * GIO);
+    daGui24h.set(thread, [...ds, { chu, luc: luc0 }]);
     const traCho = () => {
       for (const arr of giuCho) { const i = arr.indexOf(luc0); if (i >= 0) arr.splice(i, 1); }
       const ds = daGui24h.get(thread);
@@ -102,7 +96,7 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
     };
 
     const viec = hangDoi.then(async () => {
-      await ngu(thoiGianGo(chu, loai, rand));
+      await ngu(thoiGianGo(chu, rand));
       // ghi sổ TRƯỚC khi gửi: tiếng vọng có thể về trước khi CLI trả kết quả
       soGui.set(thread, [...(soGui.get(thread) || []), { chu, luc: now() }]);
       try {

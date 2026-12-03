@@ -2,9 +2,8 @@
 // Trước đây khach-tim.mjs bỏ hẳn loại bài này (chỉ nhận người tự đi thuê), trong khi phần lớn bài "tìm phòng"
 // ở các nhóm Radar tham gia là môi giới tìm hộ khách. Anh Quang chốt 14/11: Radar nhận hợp tác chia hoa hồng.
 //
-// Luồng: lọc thô regex -> AI bóc nhu cầu -> khớp CHẶT rổ hàng (đúng quận, đúng tầm giá) -> thẻ báo Zalo admin
-// kèm câu mời hợp tác soạn sẵn. Bot KHÔNG tự nhắn môi giới: anh Quang gõ "K1234 1" để gửi câu soạn sẵn
-// (hoặc "K1234 <câu>") qua acc Radar - giữ acc clone khỏi bị Zalo khoá vì nhắn hàng loạt.
+// Luồng: lọc thô regex -> AI bóc nhu cầu -> khớp CHẶT rổ hàng (đúng quận, đúng tầm giá) -> bot tự gửi câu mời
+// hợp tác qua tin riêng (ngoài giờ nghỉ đêm, có hạn mức để acc clone không bị Zalo khoá). Không còn thẻ báo admin.
 
 import { maPhong, fmtGia } from "./zalo-tu-van-lead.mjs";
 
@@ -133,35 +132,12 @@ const moTaCan = (c) => {
   return [maPhong(c.id), fmtGia(c.price_vnd), [loai, dt].filter(Boolean).join(" "), khu].filter(Boolean).join(" · ");
 };
 
-/** Câu mời hợp tác gửi môi giới (anh Quang duyệt bằng "K1234 1") */
+/** Câu mời hợp tác gửi môi giới */
 export function soanTinHopTac({ senderName, canKhop }) {
   const ten = senderName ? `Chào ${senderName}, ` : "Chào anh/chị, ";
   const ds = canKhop.map((c) => `- ${moTaCan(c)}\n  https://nhadatradar.com/listings/${c.id}`).join("\n");
   return `${ten}em bên Radar, thấy anh/chị đang tìm hàng cho khách. Bên em đang có ${canKhop.length} căn hợp:\n${ds}\n` +
     `Hình trên link là hình thật, có ghi đủ điện nước. Bên em hợp tác chia hoa hồng, anh/chị cần thêm video hay lịch xem thì nhắn em nhé.`;
-}
-
-/** Thẻ báo Zalo admin */
-export function soanTheMoiGioi({ senderName, tenNhom, text, nhuCau, canKhop, ma, daGui = false, gioDem = false, lyDoLoi = "" }) {
-  const dong = [
-    `🤝 Môi giới có khách: ${senderName || "?"}${tenNhom ? ` · nhóm ${tenNhom}` : ""}`,
-    `"${String(text || "").replace(/\s+/g, " ").trim().slice(0, 220)}"`,
-  ];
-  if (nhuCau?.tom_tat) dong.push(`Nhu cầu: ${nhuCau.tom_tat}`);
-  dong.push(`Căn Radar khớp:`, ...canKhop.map((c) => `• ${moTaCan(c)}`));
-  if (daGui) {
-    dong.push(`✓ Bot đã tự gửi câu mời hợp tác qua tin riêng 1-1.`);
-    dong.push(`(Muốn nhắn thêm gõ: "${ma} <câu>")`);
-  } else if (gioDem) {
-    dong.push(`🌙 Đang giờ nghỉ đêm (22h-7h) nên bot chưa tự gửi tin.`);
-    dong.push(`Gõ "${ma} 1" gửi câu mời hợp tác soạn sẵn · "${ma} <câu>" để tự nhắn.`);
-  } else if (lyDoLoi) {
-    dong.push(`⚠️ Tự gửi tin riêng lỗi (${lyDoLoi}).`);
-    dong.push(`Gõ "${ma} 1" gửi câu mời hợp tác soạn sẵn · "${ma} <câu>" để tự nhắn.`);
-  } else {
-    dong.push(`Gõ "${ma} 1" gửi câu mời hợp tác soạn sẵn · "${ma} <câu>" để tự nhắn.`);
-  }
-  return dong.join("\n");
 }
 
 /** Cùng người đăng cùng một yêu cầu vào nhiều nhóm -> chỉ báo 1 lần */

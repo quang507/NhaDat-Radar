@@ -2,7 +2,7 @@
 //  Zalo bot (không cần OA/GPKD) - cầu nối zalo-agent-cli <-> NhaDat Radar.
 //  Lắng nghe tin nhắn Zalo (acc clone, đăng nhập QR bằng zalo-agent-cli),
 //  tin NHÓM: Gemini bóc tin BĐS -> lưu (không bao giờ trả lời trong nhóm).
-//  chat 1-1: zalo-tu-van-lead.mjs - bot gợi ý câu trả lời cho admin, chỉ tự trả lời khi được bật cờ.
+//  chat 1-1: zalo-tu-van-lead.mjs - bot tự trả lời khi đủ điều kiện (cờ ZALO_AUTO_REPLY_KHACH), còn lại im để người thật chat tay.
 //
 //  CHẠY TRÊN MÁY/VPS (giữ phiên đăng nhập), KHÔNG chạy trên Vercel.
 //  Cài 1 lần:  npm i -g zalo-agent-cli   (rồi đăng nhập: zalo-agent login  -> quét QR)
@@ -17,10 +17,13 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { qualityGate, BDS_KEYWORD, PHONE_RE, AREA_HINT } from "./quality-gate.mjs";
 import { canonProvince, quanTheoDB } from "./chung.mjs";
-import { taoTuVan, ADMIN_ZALO_UID, BOT_TU_DONG_TRA_LOI_KHACH, soanTinSanKhach, timPhongPhuHop, TIEN_ICH, maPhong } from "./zalo-tu-van-lead.mjs";
-import { taoKhoHoiThoai, maThe, themTin } from "./zalo-hoi-thoai.mjs";
-import { laBaiMoiGioiTimHang, SYS_MG, timCanChoMoiGioi, soanTinHopTac, soanTheMoiGioi, khoaTrung } from "./san-moi-gioi.mjs";
+import { taoTuVan, BOT_TU_DONG_TRA_LOI_KHACH, soanTinSanKhach, timPhongPhuHop, TIEN_ICH } from "./zalo-tu-van-lead.mjs";
+import { taoKhoHoiThoai, themTin } from "./zalo-hoi-thoai.mjs";
+import { laBaiMoiGioiTimHang, SYS_MG, timCanChoMoiGioi, soanTinHopTac, khoaTrung } from "./san-moi-gioi.mjs";
 import { taoCongGui, trongGioIm } from "./zalo-gui.mjs";
+
+// Zalo cá nhân của chủ: bot bỏ qua tin từ số này (không coi là khách, không tự trả lời)
+const CHU_UID = process.env.ZALO_ADMIN_UID || "199426642744249709";
 import { laBaiTimPhong, SYS_TIM, SCHEMA_TIM, chuanHoaNhuCau } from "./khach-tim.mjs";
 
 // Windows: spawn/execFileSync KHÔNG chạy được shim .cmd của npm (ENOENT/EINVAL)
@@ -121,7 +124,7 @@ const chayCli = (args) => new Promise((resolve, reject) =>
 const khoHoiThoai = taoKhoHoiThoai({ sb });
 const congGui = taoCongGui({ cli: chayCli });
 const tuVan = taoTuVan({ sb, kho: khoHoiThoai, cong: congGui, goiAI: goiGeminiJSON });
-console.log(`Chat 1-1: ${BOT_TU_DONG_TRA_LOI_KHACH ? "bot được tự trả lời câu hỏi dữ kiện" : "bot chỉ gợi ý cho admin (ZALO_AUTO_REPLY_KHACH tắt)"}`);
+console.log(`Chat 1-1: ${BOT_TU_DONG_TRA_LOI_KHACH ? "bot được tự trả lời câu hỏi dữ kiện" : "bot chỉ ghi nhận hội thoại, không tự trả lời (ZALO_AUTO_REPLY_KHACH tắt)"}`);
 
 /** Loại tin Zalo -> "chu" | "anh" | "sticker" | "giong_noi" | "video" | "tep" | "vi_tri" | "khac" */
 function kieuTin(msgType, laAnh, text) {
@@ -426,7 +429,7 @@ try {
   }
 } catch { /* không bắt buộc nếu chưa có file */ }
 
-// ---- KHÁCH CỦA MÔI GIỚI: "Khách em cần 1PN Q2 10tr" -> khớp rổ hàng -> tự gửi tin hợp tác + báo admin ----
+// ---- KHÁCH CỦA MÔI GIỚI: "Khách em cần 1PN Q2 10tr" -> khớp rổ hàng -> tự gửi tin hợp tác ----
 const daBaoMoiGioi = new Map(); // khoaTrung -> ms
 const lichSuTheMG = [];         // [ms]
 const MAX_THE_MG_NGAY = Number(process.env.ZALO_MAX_THE_MG_NGAY || 25);
@@ -456,11 +459,10 @@ async function sanKhachMoiGioi({ groupId, senderId, senderName, text }) {
     return;
   }
 
-  // Ghi hội thoại & lưu câu gợi ý
+  // Ghi hội thoại (tên môi giới) để bot nhận ra khi họ nhắn lại
   const h = await khoHoiThoai.lay(senderId);
   if (senderName) h.ten = senderName;
   const tinMoi = soanTinHopTac({ senderName, canKhop });
-  h.goi_y = [tinMoi];
   await khoHoiThoai.luu(h);
 
   // Tự động gửi tin riêng cho môi giới (ngoài giờ nghỉ đêm)
@@ -488,33 +490,17 @@ async function sanKhachMoiGioi({ groupId, senderId, senderName, text }) {
     console.log(`  (đang giờ nghỉ đêm 22h-7h, tạm giữ câu mời, không tự nhắn)`);
   }
 
-  // Nếu bot đã tự gửi thành công tin nhắn riêng cho môi giới -> không cần gửi thẻ làm phiền admin nữa
   if (daGui) {
     lichSuTheMG.push(nowMs);
-    console.log(`  ✓ Đã tự gửi tin hợp tác cho ${senderName || senderId} (bỏ qua gửi thẻ admin)`);
-    return;
+    console.log(`  ✓ Đã tự gửi tin hợp tác cho ${senderName || senderId}`);
+  } else {
+    console.log(`  - chưa gửi được tin hợp tác cho ${senderName || senderId}${lyDoLoi ? ` (${lyDoLoi})` : ""}`);
   }
-
-  const theAdmin = soanTheMoiGioi({
-    senderName,
-    tenNhom: nhomInfo?.ten,
-    text,
-    nhuCau,
-    canKhop,
-    ma: maThe(senderId),
-    daGui,
-    gioDem,
-    lyDoLoi,
-  });
-
-  const r = await congGui.gui(ADMIN_ZALO_UID, theAdmin, { loai: "admin" });
-  if (r?.ok === false) console.error(`  (thẻ admin không gửi được: ${r.lyDo})`);
-  else { lichSuTheMG.push(nowMs); console.log(`  ✓ báo admin ${canKhop.length} căn khớp (${lichSuTheMG.length}/${MAX_THE_MG_NGAY} thẻ hôm nay)`); }
 }
 
 async function sanKhachGroup({ msgId, cliMsgId, groupId, senderId, senderName, text }) {
   if (!text || text.length < 10) return;
-  // Môi giới tìm hàng hộ khách đi nhánh riêng (chỉ báo admin), không qua thả tim/rep/nhắn riêng tự động
+  // Môi giới tìm hàng hộ khách đi nhánh riêng, không qua thả tim/rep nhóm
   if (laBaiMoiGioiTimHang(text)) {
     try { await sanKhachMoiGioi({ groupId, senderId, senderName, text }); }
     catch (e) { console.error("[Săn MG] lỗi:", e.message); }
@@ -606,17 +592,6 @@ async function sanKhachGroup({ msgId, cliMsgId, groupId, senderId, senderName, t
     console.log(`  ✓ Đã gửi tin nhắn riêng cho ${senderName}`);
   } catch (e) {
     console.error("  (nhắn riêng lỗi:", e.message, ")");
-  }
-
-  // Báo thẻ về Zalo Admin (gọn 1 tin, không rườm rà)
-  try {
-    const theAdmin = `🎯 Có khách tìm phòng: ${senderName}\n` +
-      `Nhu cầu: ${nhuCau.tom_tat || (nhuCau.quan?.length ? nhuCau.quan.join(", ") : "tìm phòng")}\n` +
-      `Em đã nhắn cho họ ${canKhop.length} căn rồi, anh tiếp quản tiếp nhé!\n` +
-      `Gõ "K${senderId.slice(-4)} <câu>" nếu muốn chat tiếp với khách.`;
-    await congGui.gui(ADMIN_ZALO_UID, theAdmin, { loai: "admin" });
-  } catch (e) {
-    console.error("  (báo admin lỗi:", e.message, ")");
   }
 }
 
@@ -724,12 +699,12 @@ function startListener() {
     if (!fromId) return;
 
     // CHAT 1-1 -> zalo-tu-van-lead.mjs. Tin "tự gửi" là tiếng vọng của bot HOẶC người thật chat tay
-    // từ điện thoại/PC (cổng gửi phân biệt); tin từ Zalo admin là lệnh "K1234 ...".
+    // từ điện thoại/PC (cổng gửi phân biệt); tin từ Zalo của chủ thì bỏ qua.
     if (!isGroup) {
       const kieu = kieuTin(msgType0, laAnh, text);
       try {
         if (isSelf) await tuVan.tuGuiNhan({ uid: ev.threadId ?? d.threadId ?? d.idTo ?? fromId, chu: text, kieu });
-        else if (String(fromId) === ADMIN_ZALO_UID) await tuVan.adminNhan({ chu: text });
+        else if (String(fromId) === CHU_UID) { /* chủ nhắn tay vào acc bot: không phải khách */ }
         else {
           const ten = d.dName || d.sender?.name || d.displayName || d.name || null;
           console.log(`← [1-1 ${fromId}${ten ? ` (${ten})` : ""}] ${text ? text.slice(0, 80) : `[${kieu}]`}`);
@@ -744,7 +719,7 @@ function startListener() {
 
     // 26/11: Tắt lấy tin BĐS từ nhóm Zalo lên web (tránh môi giới spam trùng lặp & làm đầy ổ cứng máy 146).
     // Trong nhóm Zalo, bot CHỈ lắng nghe để săn khách tìm phòng & môi giới tìm hàng.
-    if (d.uidFrom && String(d.uidFrom) !== ADMIN_ZALO_UID) {
+    if (d.uidFrom && String(d.uidFrom) !== CHU_UID) {
       const msgId = d.msgId || d.id || ev.msgId || null;
       const cliMsgId = d.cliMsgId || d.msgId || d.id || null;
       const senderName = d.dName || d.sender?.name || d.displayName || d.name || "bạn";
@@ -766,67 +741,7 @@ function startListener() {
   child.on("exit", (code) => { console.error("zalo-agent listen thoát, code", code, "- thử chạy lại sau 5s"); setTimeout(startListener, 5000); });
 }
 
-// ---- BÁO LEAD MỚI TỪ WEB VỀ ZALO CHÍNH CỦA ADMIN ----
-const KEY_LEAD_TS = "zalo_last_lead_ts";
-let dangKiemLead = false;
-const dinhGiaGon = (v, deal) => (!v ? "Thoả thuận" : v >= 1e9 ? `${(v / 1e9).toFixed(2).replace(/\.?0+$/, "")} tỷ` : `${(v / 1e6).toFixed(1).replace(/\.0$/, "")} tr${deal === "cho_thue" ? "/th" : ""}`);
-
-async function kiemTraLeadMoi() {
-  if (dangKiemLead) return;
-  dangKiemLead = true;
-  try {
-    const { data: cfg } = await sb.from("app_config").select("value").eq("key", KEY_LEAD_TS).maybeSingle();
-    let lastTs = cfg?.value?.ts;
-    if (!lastTs) {
-      lastTs = new Date(Date.now() - 5 * 60_000).toISOString();
-      await sb.from("app_config").upsert({ key: KEY_LEAD_TS, value: { ts: lastTs }, updated_at: new Date().toISOString() });
-    }
-    const { data: leads, error } = await sb
-      .from("leads")
-      .select("id, listing_id, name, phone, message, created_at")
-      .gt("created_at", lastTs)
-      .order("created_at", { ascending: true })
-      .limit(10);
-    if (error || !leads?.length) return;
-
-    for (const lead of leads) {
-      let tin = null, rieng = null;
-      if (lead.listing_id) {
-        const [{ data: t }, { data: r }] = await Promise.all([
-          sb.from("listings").select("id, title, price_vnd, deal, district, source").eq("id", lead.listing_id).maybeSingle(),
-          sb.from("listing_ro_hang").select("exact_address, unit_code, commission").eq("listing_id", lead.listing_id).maybeSingle(),
-        ]);
-        tin = t; rieng = r;
-      }
-      const sdt = String(lead.phone || "").replace(/[\s.-]/g, "");
-      const dong = [
-        `📞 KHÁCH ĐỂ LẠI SĐT TỪ WEB!`,
-        `• SĐT/Zalo: ${sdt}${lead.name && lead.name !== "Khách bấm hiện số" ? ` (${lead.name})` : ""}`,
-        tin ? `• Tin: ${tin.title} · ${dinhGiaGon(tin.price_vnd, tin.deal)}${tin.source === "ro_hang" ? ` [${maPhong(tin.id)}]` : ""}` : null,
-        rieng?.exact_address ? `• 🔒 Đ/c thật: ${rieng.exact_address}${rieng.unit_code ? ` · Mã căn: ${rieng.unit_code}` : ""}${rieng.commission ? ` · HH: ${rieng.commission}` : ""}` : null,
-        lead.message && !lead.message.includes("Bấm 'hiện số'") ? `• Ghi chú: ${String(lead.message).slice(0, 140)}` : null,
-        tin ? `• Link: https://nhadatradar.com/listings/${tin.id}` : null,
-      ].filter(Boolean).join("\n");
-
-      const res = await congGui.gui(ADMIN_ZALO_UID, dong, { loai: "admin" });
-      if (res?.ok) {
-        console.log(`✓ Đã báo lead ${sdt} về Zalo chính`);
-        await sb.from("app_config").upsert({ key: KEY_LEAD_TS, value: { ts: lead.created_at }, updated_at: new Date().toISOString() });
-      } else {
-        console.warn(`⚠ Không gửi được lead ${sdt} về Zalo:`, res?.lyDo || "lỗi cli");
-        break;
-      }
-    }
-  } catch (e) {
-    console.error("kiemTraLeadMoi lỗi:", e.message);
-  } finally {
-    dangKiemLead = false;
-  }
-}
-
 // Đăng tin lên nhóm đã chuyển sang crawler/zalo-dang-nhom.mjs (29/10: theo khu vực, 1 tin/nhóm/ngày, chỉ rổ hàng).
 if (process.argv[2] === "post") { console.error("Chế độ post đã bỏ - dùng: node --env-file=.env.local crawler/zalo-dang-nhom.mjs"); process.exit(1); }
 await khoHoiThoai.napTatCa(); // hội thoại đang dở (người đang chat, khách đang chờ) sống qua restart
-setInterval(() => tuVan.nhacViec().catch((e) => console.error("nhắc việc lỗi:", e.message)), 60_000);
-setInterval(() => kiemTraLeadMoi().catch((e) => console.error("kiểm lead lỗi:", e.message)), 20_000);
 startListener();
