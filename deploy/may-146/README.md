@@ -90,8 +90,8 @@ Không xoá thì sau deploy khách và Googlebot vẫn nhận bản cũ; URL m�
 | Kiểm | dòng `Cloudflare:` trong `C:/radar-web/logs/deploy.log`; tin Telegram sau deploy ghi "Da xoa cache Cloudflare" hoặc "CHUA xoa cache Cloudflare" |
 
 Tạo token (làm một lần, tài khoản Cloudflare của chủ web): ảnh đại diện góc phải → **Profile** → **API Tokens** → **Create Token** →
-**Create Custom Token**. Đặt tên `radar-146-purge`; Permissions: **Zone** / **Cache Purge** / **Purge**; Zone Resources:
-**Include** / **Specific zone** / `nhadatradar.com`; không đặt hạn. **Continue to summary** → **Create Token**, chép token (chỉ hiện một lần)
-rồi dán vào `dat-token-cloudflare.ps1` trên máy 146. Token này chỉ xoá được cache của một zone, không đọc hay sửa được gì khác.
-Zone ID nằm ở cột phải trang Overview của zone. Kiểm web: gọi URL kèm `?kt=<số bất kỳ>` là hỏi thẳng máy 146, gọi URL sạch là bản
+**Create Custom Token**. Đặt tên `radar-146-purge`; Permissions 2 dòng: **Zone** / **Cache Purge** / **Purge** và **Zone** / **Zone** / **Read**;
+Zone Resources: **Include** / **Specific zone** / `nhadatradar.com`; không đặt hạn. **Continue to summary** → **Create Token**, chép token
+(chỉ hiện một lần) rồi dán vào `dat-token-cloudflare.ps1` trên máy 146. Token này chỉ xoá được cache và đọc thông tin của một zone, không sửa
+được DNS hay cấu hình. Quyền Zone Read để script tự tìm Zone ID; thiếu quyền đó thì script hỏi tay (Zone ID ở cột phải trang Overview). Kiểm web: gọi URL kèm `?kt=<số bất kỳ>` là hỏi thẳng máy 146, gọi URL sạch là bản
 Cloudflare đang phát (xem `cf-cache-status` và `Age`).
