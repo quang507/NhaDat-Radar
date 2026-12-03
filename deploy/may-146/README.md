@@ -74,3 +74,24 @@ Tailscale Funnel :8443 vẫn bật nhưng không còn ai dùng: tắt được b
 - **Egress Supabase theo giờ**: migration 050 (job `pg_cron` "ghi-egress-gio", phút 05 mỗi giờ) ghi tổng lượt gọi PostgREST theo nhóm + 30 lệnh gọi nhiều nhất vào `public.egress_snapshot` (30 ngày, chỉ owner đọc).
   Xem theo giờ trong SQL editor: `select ts, nhom, them_luot, them_giay_db, left(chi_tiet, 90) from public.egress_theo_gio where them_luot > 0 order by ts desc, them_luot desc limit 50;`
   Ước egress = lượt gọi x dung lượng nén 1 lượt (danh sách tìm kiếm ~8 KB, chi tiết tin ~13 KB, tin tương tự ~3,5 KB). Hạn mức: 5 GB/chu kỳ 08-08, trang usage: https://supabase.com/dashboard/org/djazbcahuljpevhuvuup/usage
+
+## Tự xoá cache Cloudflare sau deploy (3/12/2026)
+
+Cloudflare giữ HTML theo `s-maxage` của Next (trang khu vực 6 giờ, bài viết 12 giờ, sitemap 24 giờ) và giữ cả trang 404.
+Không xoá thì sau deploy khách và Googlebot vẫn nhận bản cũ; URL mới bị gọi trước khi deploy xong dính 404 tới 12 giờ
+(3/12: ba bài viết mới). `deploy_web.ps1` gọi API `purge_cache` (purge everything) ngay sau khi web chạy lại với bản mới.
+
+| Thành phần | Ở đâu |
+|---|---|
+| Hàm xoá cache | `XoaCacheCloudflare` trong `deploy_web.ps1`; lỗi hay thiếu cấu hình chỉ ghi log, không làm hỏng deploy |
+| Cấu hình | `C:/radar-web/cloudflare.env` trên máy 146, 2 dòng `CF_ZONE_ID=` và `CF_API_TOKEN=`; không commit, không để trong `.env.production.local` của web |
+| Nạp token | `powershell -ExecutionPolicy Bypass -File C:/radar-web/dat-token-cloudflare.ps1` (gõ token ở chế độ ẩn, tự thử xoá cache) |
+| Xoá tay | `powershell -ExecutionPolicy Bypass -File C:/radar-web/deploy_web.ps1 -XoaCache` |
+| Kiểm | dòng `Cloudflare:` trong `C:/radar-web/logs/deploy.log`; tin Telegram sau deploy ghi "Da xoa cache Cloudflare" hoặc "CHUA xoa cache Cloudflare" |
+
+Tạo token (làm một lần, tài khoản Cloudflare của chủ web): ảnh đại diện góc phải → **Profile** → **API Tokens** → **Create Token** →
+**Create Custom Token**. Đặt tên `radar-146-purge`; Permissions: **Zone** / **Cache Purge** / **Purge**; Zone Resources:
+**Include** / **Specific zone** / `nhadatradar.com`; không đặt hạn. **Continue to summary** → **Create Token**, chép token (chỉ hiện một lần)
+rồi dán vào `dat-token-cloudflare.ps1` trên máy 146. Token này chỉ xoá được cache của một zone, không đọc hay sửa được gì khác.
+Zone ID nằm ở cột phải trang Overview của zone. Kiểm web: gọi URL kèm `?kt=<số bất kỳ>` là hỏi thẳng máy 146, gọi URL sạch là bản
+Cloudflare đang phát (xem `cf-cache-status` và `Age`).

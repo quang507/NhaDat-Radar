@@ -3,7 +3,8 @@
 #   -> neu doi file web: (npm ci khi package-lock doi) -> dung server -> npm run build -> chay lai -> thu 127.0.0.1:3000
 #   -> that bai thi tra lai ban .next cu, chay lai server, nhan Telegram.
 # Danh sach "file web" khop scripts/vercel-bo-qua.sh. Chay tay: powershell -File deploy_web.ps1 -Ep   (ep build du khong co commit moi)
-param([switch]$Ep)
+# Web len ban moi thi xoa bo nho dem Cloudflare (3/12/2026, xem XoaCacheCloudflare). Chi xoa cache, khong build: -XoaCache
+param([switch]$Ep, [switch]$XoaCache)
 $ErrorActionPreference = 'Continue'
 $repo = 'C:\radar-web\NhaDat-Radar'
 $log = 'C:\radar-web\logs\deploy.log'
@@ -27,6 +28,26 @@ function ThuTrang() {
   }
   return $false
 }
+# Cloudflare giu HTML theo s-maxage cua Next (trang khu vuc 6 gio, bai viet 12 gio, sitemap 24 gio) va giu CA trang 404.
+# 3/12/2026: deploy xong 3 phut ma khach + Googlebot van nhan ban cu; 3 bai viet moi bi goi som nen dinh 404 toi 12 gio.
+# Can C:\radar-web\cloudflare.env gom 2 dong CF_ZONE_ID=... va CF_API_TOKEN=... (token chi co quyen Zone > Cache Purge,
+# nap bang dat-token-cloudflare.ps1). Thieu file hoac Cloudflare loi thi chi ghi log, KHONG lam hong deploy.
+function XoaCacheCloudflare() {
+  $f = 'C:\radar-web\cloudflare.env'
+  if (-not (Test-Path $f)) { Ghi 'Cloudflare: chua co cloudflare.env, bo qua xoa cache'; return $false }
+  try {
+    $e = @{}
+    Get-Content $f -Encoding UTF8 | ForEach-Object { if ($_ -match '^\s*(CF_ZONE_ID|CF_API_TOKEN)\s*=\s*(.+?)\s*$') { $e[$matches[1]] = $matches[2] } }
+    if (-not $e.CF_ZONE_ID -or -not $e.CF_API_TOKEN) { Ghi 'Cloudflare: cloudflare.env thieu CF_ZONE_ID hoac CF_API_TOKEN, bo qua xoa cache'; return $false }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $r = Invoke-RestMethod -Method Post -Uri ('https://api.cloudflare.com/client/v4/zones/{0}/purge_cache' -f $e.CF_ZONE_ID) -Headers @{ Authorization = ('Bearer ' + $e.CF_API_TOKEN) } -ContentType 'application/json' -Body '{"purge_everything":true}' -TimeoutSec 30
+    if ($r.success) { Ghi 'Cloudflare: da xoa bo nho dem'; return $true }
+    Ghi ('Cloudflare: xoa cache KHONG thanh cong: ' + (($r.errors | ForEach-Object { $_.message }) -join '; '))
+  } catch { Ghi ('Cloudflare: loi khi xoa cache: ' + $_.Exception.Message) }
+  return $false
+}
+
+if ($XoaCache) { if (XoaCacheCloudflare) { exit 0 } else { exit 1 } }
 
 $mutex = New-Object System.Threading.Mutex($false, 'Global\RadarWebDeploy')
 if (-not $mutex.WaitOne(0)) { exit 0 }
@@ -78,7 +99,8 @@ try {
   if (ThuTrang) {
     Ghi ('OK: web chay lai tai commit ' + $moi.Substring(0, 7))
     if (Test-Path "$repo\.next-prev") { Remove-Item "$repo\.next-prev" -Recurse -Force }
-    BaoTelegram ('Deploy web 146 xong: ' + $moi.Substring(0, 7) + ' (build ' + $giay + 's).')
+    $cf = if (XoaCacheCloudflare) { ' Da xoa cache Cloudflare.' } else { ' CHUA xoa cache Cloudflare (xem deploy.log).' }
+    BaoTelegram ('Deploy web 146 xong: ' + $moi.Substring(0, 7) + ' (build ' + $giay + 's).' + $cf)
   } else {
     Ghi 'SERVER KHONG LEN SAU BUILD; tra lai ban cu'
     schtasks /End /TN 'Radar Web' | Out-Null
