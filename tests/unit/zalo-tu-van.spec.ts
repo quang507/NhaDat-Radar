@@ -87,13 +87,13 @@ test("chính sách: người đang chat thì bot im cho câu hỏi thường", (
   const h = hoiThoaiMoi("1"); nguoiNhan(h, SANG - 2 * PHUT);
   themTin(h, "khach", "Dạ phí khác bao nhiêu vậy a", "chu", SANG);
   const qd = quyetDinh({ h, pl: pl({ y_dinh: "hoi_thong_tin", hoi_ve: ["chi_phi"] }), cung: tinHieuCung("Dạ phí khác bao nhiêu vậy a"),
-    facts: factsTuTin(TIN, RO_HANG), luc: SANG, tuDong: true, cuaSoMoi: true });
+    facts: factsTuTin(TIN, RO_HANG), luc: SANG, tuDong: true });
   expect(qd.tuTraLoi).toBeNull();
 });
 
 test("chính sách: bot chỉ tự trả lời khi bật cờ, đủ tin cậy và đủ dữ kiện", () => {
   const facts = factsTuTin(TIN, RO_HANG);
-  const base = { h: hoiThoaiMoi("1"), cung: tinHieuCung("phí sao"), facts, luc: SANG, cuaSoMoi: true };
+  const base = { h: hoiThoaiMoi("1"), cung: tinHieuCung("phí sao"), facts, luc: SANG };
   const hoi = pl({ y_dinh: "hoi_thong_tin", hoi_ve: ["chi_phi"] });
   expect(quyetDinh({ ...base, pl: hoi, tuDong: false }).tuTraLoi).toBeNull();
   const ok = quyetDinh({ ...base, pl: hoi, tuDong: true });
@@ -104,11 +104,11 @@ test("chính sách: bot chỉ tự trả lời khi bật cờ, đủ tin cậy v
 
 test("chính sách: câu chào chỉ một lần, cảm ơn thì kết thúc", () => {
   const h = hoiThoaiMoi("1");
-  const chao = quyetDinh({ h, pl: pl({ y_dinh: "chao_hoi" }), cung: tinHieuCung("hello"), facts: null, luc: SANG, tuDong: true, cuaSoMoi: true });
+  const chao = quyetDinh({ h, pl: pl({ y_dinh: "chao_hoi" }), cung: tinHieuCung("hello"), facts: null, luc: SANG, tuDong: true });
   expect(chao).toMatchObject({ tuTraLoi: cauChao(false), laChao: true });
   h.da_chao = true;
   expect(quyetDinh({ h, pl: pl({ y_dinh: "chao_hoi" }), cung: tinHieuCung("alo"), facts: null, luc: SANG, tuDong: true }).tuTraLoi).toBeNull();
-  expect(quyetDinh({ h, pl: pl({ y_dinh: "cam_on_ket_thuc" }), cung: tinHieuCung("ok cảm ơn"), facts: null, luc: SANG, tuDong: true, cuaSoMoi: true }))
+  expect(quyetDinh({ h, pl: pl({ y_dinh: "cam_on_ket_thuc" }), cung: tinHieuCung("ok cảm ơn"), facts: null, luc: SANG, tuDong: true }))
     .toMatchObject({ tuTraLoi: null, ketThuc: true });
 });
 
