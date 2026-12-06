@@ -11,8 +11,9 @@ const API = "https://gateway.chotot.com/v1/public/ad-listing";
 // cg=1000: toàn bộ BĐS (lọc bán/thuê bằng field `type`: s=bán, u=cho thuê)
 // Có thể thêm: &st=s|u (bán/thuê), &price=min-max, &sp=0, &limit, &o=offset(phân trang)
 const REGIONS = [
-  { code: 13000, city: "Hồ Chí Minh", pages: 4 },   // ưu tiên miền Nam: HCM gấp đôi
-  { code: 12000, city: "Hà Nội", pages: 2 },
+  // 6/12/2026: cào 3 ngày/lần và ít hơn (egress Supabase + tin cào chỉ hiện 10 ngày): HCM 4 -> 2 trang, Hà Nội 2 -> 1
+  { code: 13000, city: "Hồ Chí Minh", pages: 2 },   // ưu tiên miền Nam: HCM gấp đôi
+  { code: 12000, city: "Hà Nội", pages: 1 },
   { code: 3000, city: "Đà Nẵng", onlyDaNang: true },
 ];
 const PAGES = 2;        // số trang mỗi vùng

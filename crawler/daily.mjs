@@ -77,7 +77,10 @@ if (!SEED_ONLY) {
   // Dự án: mogi-projects.mjs giờ CỘNG DỒN - nó hỏi DB xem slug nào đã đủ dữ liệu rồi chỉ tải
   // chi tiết những dự án MỚI (đo thật: 40 gom được, 39 đã có -> chỉ tải 1). Nên chạy mỗi lượt
   // cũng rẻ, không cần né CI nữa. Trước đây tải lại cả 700+ dự án (~30 phút) nên CI hay bị cắt.
-  step("node mogi-projects.mjs --seed");
+  // 6/12/2026: dự án ĐÓNG BĂNG (2.590 lượt hiển thị/3 tháng, ~1 lượt nhấp, không ra tiền) -> không cào thêm.
+  // Bước này còn hỏi DB xem dự án nào đủ dữ liệu = tốn egress. Bật lại: biến CAO_DU_AN=1.
+  if (process.env.CAO_DU_AN === "1") step("node mogi-projects.mjs --seed");
+  else console.log("↷ Bỏ qua cào dự án (đóng băng 6/12; đặt CAO_DU_AN=1 để bật lại).");
   step("node batdongsan.mjs");                           // Cloudflare -> cần Playwright (devDep + npx playwright install chromium);
                                                          // bị chặn thì giữ file cũ, merge tự bỏ qua file quá 2 ngày
   // nhadat.vn: domain đã về VNNIC (tên miền hết hạn, cert *.vnnic.vn - kiểm chứng 16/8/2026) -> nguồn CHẾT, bỏ khỏi pipeline.
@@ -113,6 +116,13 @@ const sb = createClient(url, key, { auth: { persistSession: false } });
 const now = new Date().toISOString();
 
 const comb = JSON.parse(fs.readFileSync(new URL("./combined.json", import.meta.url)));
+
+// 6/12/2026 (anh Quang): tin CÀO chỉ hiện tối đa 10 ngày kể từ lần Radar thấy đầu tiên, dù trang nguồn còn đăng.
+// Tin quá hạn mà lượt này thấy lại: KHÔNG hồi sinh, không ghi, không đọc lại cột rộng (bớt egress Supabase).
+// Cùng luật: bước hạ 'gone' cuối file, crawler/db-prune.mjs và job pg_cron migration 051 (chạy mỗi ngày).
+const TIN_CAO_TOI_DA_NGAY = Number(process.env.TIN_CAO_TOI_DA_NGAY || 10);
+const hetHanCutoff = new Date(Date.now() - TIN_CAO_TOI_DA_NGAY * 24 * 3600 * 1000).toISOString();
+const daHetHan = (r) => !!r?.first_seen_at && r.first_seen_at < hetHanCutoff;
 
 // Vòng đời tin (học Homigo: firstSeenAt/lastSeenAt/crawlCount): KHÔNG xoá-chèn nữa.
 // - Tin đã có (cùng source_site + source_post_id) -> UPDATE theo id: giữ first_seen_at, giữ embedding, crawl_count+1, last_seen_at=now
@@ -150,8 +160,9 @@ console.log(`(DB đang có ${oldRows.length} tin crawl)`);
   const trong = (v) => v == null || v === "" || (Array.isArray(v) && v.length === 0);
   const nhe = new Set(), nang = new Set();
   for (const x of comb.listings) {
-    const id = oldMap.get(x.source_site + "|" + (x.source_post_id || x.id))?.id;
-    if (!id) continue;
+    const cu = oldMap.get(x.source_site + "|" + (x.source_post_id || x.id));
+    const id = cu?.id;
+    if (!id || daHetHan(cu)) continue;   // tin quá 10 ngày sẽ bị bỏ qua ở vòng dựng rows -> khỏi đọc cột cũ
     nhe.add(id);
     if (trong(x.description) || trong(x.images)) nang.add(id);
   }
@@ -199,6 +210,8 @@ function trustScore(x) {
 
 const seenKey = new Set();
 const rows = [];
+const demThay = {};     // số tin mỗi nguồn THẤY lượt này (kể cả tin quá hạn bị bỏ) -> phép thử "nguồn sụt"
+let boQuaHetHan = 0;
 // --fb-only (máy nhà): combined.json vẫn gộp cả file nguồn web còn nằm trên máy (merge chỉ bỏ file
 // quá 2 ngày). Seed chúng sẽ đè bản CI mới hơn và kéo dài last_seen_at của tin web có thể đã gỡ.
 // -> Lượt --fb-only chỉ ghi tin Facebook.
@@ -219,6 +232,8 @@ for (const x of comb.listings) {
   const key = x.source_site + "|" + (x.source_post_id || x.id);
   if (seenKey.has(key)) continue; seenKey.add(key);
   const old = oldMap.get(key);
+  demThay[x.source_site] = (demThay[x.source_site] || 0) + 1;   // đếm cả tin quá hạn: nguồn vẫn sống, không phải bị chặn
+  if (daHetHan(old)) { boQuaHetHan++; continue; }
   rows.push({
     ...(old ? { id: old.id } : {}),
     source: "crawl", source_site: x.source_site, source_url: x.url, source_post_id: x.source_post_id || x.id,
@@ -327,7 +342,7 @@ const MIN_SAN_LUONG = {
   "facebook": 10,
 };
 const demLuot = {}, demDB = {};
-for (const r of rows) demLuot[r.source_site] = (demLuot[r.source_site] || 0) + 1;
+Object.assign(demLuot, demThay);
 for (const r of oldRows) if (r.status === "published") demDB[r.source_site] = (demDB[r.source_site] || 0) + 1;
 // Nguồn nghi bị chặn: nguồn web có >= 20 tin trong DB nhưng lượt này cào được ít hơn sàn tối thiểu
 // Lượt --fb-only không cào nguồn web nên không có gì để đo sụt -> bỏ qua (khỏi báo động giả).
@@ -356,7 +371,12 @@ const { count: goneN2 } = homeConLai.length
   ? await sb.from("listings").update({ status: "gone" }, { count: "exact" })
       .eq("source", "crawl").eq("status", "published").in("source_site", homeConLai).lt("last_seen_at", goneCutoffHome)
   : { count: 0 };
-const goneN = (goneN1 || 0) + (goneN2 || 0);
+// Hết hạn hiển thị (6/12): tin cào quá TIN_CAO_TOI_DA_NGAY ngày kể từ first_seen_at -> 'gone', kể cả khi nguồn còn đăng.
+const { count: goneN3, error: loiHetHan } = await sb.from("listings").update({ status: "gone" }, { count: "exact" })
+  .eq("source", "crawl").eq("status", "published").lt("first_seen_at", hetHanCutoff);
+if (loiHetHan) console.error("Hạ tin cào quá hạn lỗi:", loiHetHan.message);
+const goneN = (goneN1 || 0) + (goneN2 || 0) + (goneN3 || 0);
+console.log(`(tin cào quá ${TIN_CAO_TOI_DA_NGAY} ngày: ${boQuaHetHan} tin thấy lại bị bỏ qua · ${goneN3 || 0} tin vừa hạ 'gone')`);
 
 // Xoá tin gone quá 21 ngày (23/9: nới từ 7 -> 21 ngày. Lý do: kho tin đứng ~8k dù mỗi ngày vào
 // 600-1.000 tin mới; URL tin chỉ sống ~3 tuần nên Google chưa kịp index đã 404.)

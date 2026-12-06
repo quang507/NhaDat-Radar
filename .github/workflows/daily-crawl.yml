@@ -10,7 +10,10 @@ on:
     # Mỗi lượt đọc lại tin cũ để so (~26 MB/ngày với 6 lượt) và ghi đè mọi tin thấy lại (làm bẩn bảng listings,
     # phép đếm của /search chậm - migration 044). Tin cào web trễ tối đa 24 giờ; rổ hàng chạy lịch riêng trên máy 146.
     # Luật hạ 'gone' của daily.mjs là 5 ngày không thấy lại -> 1 lượt/ngày vẫn chịu được 4 lượt hỏng liên tiếp.
-    - cron: "0 21 * * *"
+    # 6/12/2026 (anh Quang): 3 ngày/lần, mỗi nguồn ít trang hơn; tin cào chỉ hiện 10 ngày kể từ lần thấy đầu
+    # (hạ hằng ngày bằng pg_cron, migration 051). Ngày 1,4,7,...,31 trong tháng, 04:00 giờ VN. Hỏng 1 lượt là
+    # 6 ngày không thấy lại -> tin bị hạ 'gone' sớm; cần thì bấm "Run workflow" chạy bù.
+    - cron: "0 21 */3 * *"
   workflow_dispatch: {}      # bấm chạy tay ở tab Actions
 
 # Hai lượt chồng nhau (cron trễ + bấm tay) cùng seed -> đụng unique index uq_listings_source_post.

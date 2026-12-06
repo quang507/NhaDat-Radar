@@ -12,7 +12,8 @@ import { hash31 as hash, canonProvince } from "./chung.mjs";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const PAGES = Number(process.env.GULAND_PAGES || 5);
+// 6/12/2026: cào 3 ngày/lần và ít hơn: 5 trang -> 3, 12 khu -> 8, trần chi tiết 250 -> 150 (vẫn phủ hết số tin ít đi)
+const PAGES = Number(process.env.GULAND_PAGES || 3);
 
 const dec = (s) => (s || "")
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
@@ -158,7 +159,7 @@ function tai(url) {
 // tin ngoài trần sẽ mang images:[] + description:null đi GHI ĐÈ dữ liệu run trước trong DB.
 // 250 phủ trọn ~200 tin/lượt (~5 phút với 1.2s/tin - CI đã nới 60 phút).
 const CT_GAP_MS = Number(process.env.GULAND_DETAIL_GAP_MS || process.env.GULAND_IMG_GAP_MS || 1200);
-const CT_MAX = Number(process.env.GULAND_DETAIL_MAX || process.env.GULAND_IMG_MAX || 250);
+const CT_MAX = Number(process.env.GULAND_DETAIL_MAX || process.env.GULAND_IMG_MAX || 150);
 // Cùng 1 lượt tải trang chi tiết lấy được CẢ BA: ảnh, mô tả, SĐT. Trang danh sách không
 // có thứ nào trong ba (đo 19/8: 99/99 tin guland trong DB mô tả rỗng, 0% có SĐT).
 // Lấy cho tin MỚI, và cho cả tin cũ còn THIẾU mô tả - để 99 tin đã nằm trong DB được bù.
@@ -249,7 +250,7 @@ async function run() {
     // TP.HCM: 120 href dạng "cho-thue-bat-dong-san-*", 0 dạng "mua-ban-...". Đổi tiền tố theo deal.
     const tienToKhu = deal === "cho_thue" ? "cho-thue" : "mua-ban";
     const khu = [...new Set([...html.matchAll(new RegExp(`href="(/${tienToKhu}-bat-dong-san-[a-z0-9-]{10,})"`, "g"))].map((m) => m[1]))]
-      .slice(0, Number(process.env.GULAND_AREAS || 12));
+      .slice(0, Number(process.env.GULAND_AREAS || 8));
     for (const k of khu) {
       const url = "https://guland.vn" + k;
       try {

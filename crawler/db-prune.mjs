@@ -35,9 +35,12 @@ const HOME_ONLY = ["facebook.com", "facebook", "batdongsan.com.vn"];
 }
 const goneCutoff = new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString();
 const goneCutoffHome = new Date(Date.now() - 10 * 24 * 3600 * 1000).toISOString();
+// 6/12/2026: + tin cào quá 10 ngày kể từ lần thấy đầu (first_seen_at) -> 'gone' dù nguồn còn đăng (cùng luật daily.mjs).
+const hetHanCutoff = new Date(Date.now() - Number(process.env.TIN_CAO_TOI_DA_NGAY || 10) * 24 * 3600 * 1000).toISOString();
 const nhomGone = [
   (q) => q.or(`source_site.is.null,source_site.not.in.(${HOME_ONLY.map((s) => `"${s}"`).join(",")})`).lt("last_seen_at", goneCutoff),
   (q) => q.in("source_site", HOME_ONLY).lt("last_seen_at", goneCutoffHome),
+  (q) => q.lt("first_seen_at", hetHanCutoff),
 ];
 let markGone = 0;
 for (const locNhom of nhomGone) {

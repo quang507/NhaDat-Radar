@@ -19,7 +19,8 @@ const SEEDS = [
   "nha-dat-ban-can-tho", "nha-dat-ban-ba-ria-vung-tau",
   "nha-dat-ban-ha-noi", "nha-dat-cho-thue-ha-noi", "nha-dat-ban-da-nang",
 ];
-const PAGES = Number(process.env.BDS_PAGES || 2);
+// 6/12/2026: cào 3 ngày/lần và ít hơn: 2 trang -> 1, trần chi tiết 150 -> 100
+const PAGES = Number(process.env.BDS_PAGES || 1);
 
 const clean = (s) => (s || "").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
   .replace(/&amp;/g, "&").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -200,7 +201,7 @@ async function fetchDetail(url) {
 // thay vì 433, nên chỉ tốn vài phút. Giãn nhịp DETAIL_GAP_MS: bài học 17/8 từ mogi - cào dày quá
 // thì bị chặn và nhận về dữ liệu rác mà không hề biết.
 const DETAIL_GAP_MS = Number(process.env.BDS_DETAIL_GAP_MS || 2000);
-const DETAIL_MAX = Number(process.env.BDS_DETAIL_MAX || 150);
+const DETAIL_MAX = Number(process.env.BDS_DETAIL_MAX || 100);
 async function boSungChiTiet(all, idCu) {
   const moi = all.filter((x) => !idCu.has(x.id) && x.source_url).slice(0, DETAIL_MAX);
   if (!moi.length) { console.error("Không có tin mới -> bỏ qua bước lấy chi tiết."); return; }

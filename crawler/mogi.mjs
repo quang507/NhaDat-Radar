@@ -9,12 +9,13 @@ const dec = (s) => (s || "").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromC
 
 // URL đúng của mogi là {tinh}/{mua|thue}-{loai} (+ ?cp=N phân trang). Dạng cũ "mua-nha-binh-duong"
 // bị 301 về /mua-nha-dat chung -> 7 seed ra cùng 15 tin -> chỉ còn 30 tin (kiểm chứng 16/8).
+// 6/12/2026: cào 3 ngày/lần và ít hơn: 17 -> 11 trang (giữ mảng bán, bớt trang 2-3 và Cần Thơ, Đà Nẵng)
 const SEEDS = [
   // miền Nam trước
-  ["ho-chi-minh/mua-nha", 3], ["ho-chi-minh/thue-nha", 2], ["ho-chi-minh/mua-can-ho-chung-cu", 2],
-  ["ho-chi-minh/thue-can-ho-chung-cu", 2], ["ho-chi-minh/mua-dat", 1],
-  ["binh-duong/mua-nha", 1], ["dong-nai/mua-nha", 1], ["can-tho/mua-nha", 1],
-  ["ha-noi/mua-nha", 2], ["ha-noi/thue-nha", 1], ["da-nang/mua-nha", 1],
+  ["ho-chi-minh/mua-nha", 2], ["ho-chi-minh/thue-nha", 1], ["ho-chi-minh/mua-can-ho-chung-cu", 1],
+  ["ho-chi-minh/thue-can-ho-chung-cu", 1], ["ho-chi-minh/mua-dat", 1],
+  ["binh-duong/mua-nha", 1], ["dong-nai/mua-nha", 1],
+  ["ha-noi/mua-nha", 1], ["ha-noi/thue-nha", 1],
 ];
 const seedUrls = SEEDS.flatMap(([s, pages]) => Array.from({ length: pages }, (_, i) => (i ? `${s}?cp=${i + 1}` : s)));
 
