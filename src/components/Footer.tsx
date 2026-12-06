@@ -56,7 +56,6 @@ export default function Footer() {
             <li><Link className="hover:text-brand transition-colors" href="/huong-dan/mua">Kinh nghiệm mua &amp; thuê</Link></li>
             <li><Link className="hover:text-brand transition-colors" href="/huong-dan/ban">Kinh nghiệm bán nhà</Link></li>
             <li><Link className="hover:text-brand transition-colors font-semibold" href="/lap-phong">Chủ trọ: dịch vụ lấp phòng</Link></li>
-            <li><Link className="hover:text-brand transition-colors" href="/agents">Mạng lưới môi giới uy tín</Link></li>
           </ul>
         </div>
 
@@ -83,6 +82,7 @@ export default function Footer() {
       <div className="border-t border-[var(--line)] py-5 text-center text-xs text-[var(--ink-faint)] space-y-2">
         <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-medium">
           <Link href="/gioi-thieu" className="hover:text-brand transition-colors">Giới thiệu</Link>
+          <Link href="/cach-tinh-so-lieu" className="hover:text-brand transition-colors">Cách tính số liệu</Link>
           <Link href="/lien-he" className="hover:text-brand transition-colors">Liên hệ</Link>
           <Link href="/chinh-sach-bao-mat" className="hover:text-brand transition-colors">Chính sách bảo mật</Link>
           <Link href="/dieu-khoan-su-dung" className="hover:text-brand transition-colors">Điều khoản sử dụng</Link>

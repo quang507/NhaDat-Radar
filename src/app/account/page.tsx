@@ -66,7 +66,7 @@ export default async function AccountPage({
             <span>Hồ sơ người bán</span>
           </h2>
           <p className="text-xs text-[var(--ink-soft)] mb-3">
-            Điền phần này để xuất hiện trên trang <Link href="/agents" className="text-brand font-semibold">Người bán chuyên nghiệp</Link> - khách mua sẽ tìm thấy bạn.
+            Điền phần này để khách mua biết thêm về bạn khi xem tin của bạn.
           </p>
           <div className="grid sm:grid-cols-2 gap-4">
             <label className="block">
