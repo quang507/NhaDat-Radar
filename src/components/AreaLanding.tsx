@@ -25,6 +25,7 @@ import { BarChart3 } from "lucide-react";
 import SanPhongHoCTA from "@/components/SanPhongHoCTA";
 import ThanhLienHeKhuVuc from "@/components/ThanhLienHeKhuVuc";
 import { cauTraLoiGia } from "@/lib/tom-tat-gia";
+import { baiLienQuanKhuVuc } from "@/lib/bai-khu-vuc";
 
 type Deal = "ban" | "cho_thue";
 const SITE = SITE_URL;
@@ -386,6 +387,7 @@ export default async function AreaLanding({
     noi: where, thang: monthLabel, p25: p25 ?? null, p75: p75 ?? null, trungVi: medPrice ?? null, giaM2: medPpm2 ?? null,
     soTinTinh: prices.length, tongTin: total, ngay: ngayVN(),
   }) : null;
+  const baiLienQuan = trang === 1 && !boLocSlug ? baiLienQuanKhuVuc(deal, province, district) : [];
   // tin độc quyền hiện ở dải riêng đầu danh sách (chỉ ở trang 1 chưa phân trang) -> loại khỏi list thường cho khỏi lặp
   const idsDocQuyen = trang === 1 ? new Set(locDocQuyen(hienRows, 6).map((t) => t.id)) : new Set<string>();
   const show = trang === 1 ? hienRows.filter((r) => !idsDocQuyen.has(r.id)).slice(0, TIN_MOI_TRANG) : hienRows;
@@ -472,6 +474,15 @@ export default async function AreaLanding({
       {cauGia && (
         <p className="text-sm text-[var(--ink)] mt-2 max-w-[68ch] leading-relaxed">
           {cauGia} <Link href="/cach-tinh-so-lieu" className="text-brand font-semibold whitespace-nowrap hover:underline">Cách tính ›</Link>
+        </p>
+      )}
+      {/* 6/12/2026: bài số liệu giá bán của khu vực (src/lib/bai-khu-vuc.ts), chỉ trang 1 chưa lọc */}
+      {baiLienQuan.length > 0 && (
+        <p className="text-sm mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+          <span className="text-[var(--ink-soft)]">Bài phân tích:</span>
+          {baiLienQuan.map((b) => (
+            <Link key={b.slug} href={`/tin-tuc/${b.slug}`} className="text-brand font-semibold hover:underline">{b.nhan} ›</Link>
+          ))}
         </p>
       )}
       {/* 3/10 SEO: liên kết nội bộ sang báo cáo giá thuê của quận (trang tin tức) - chỉ trang phòng trọ cấp quận TP.HCM */}

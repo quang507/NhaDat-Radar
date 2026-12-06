@@ -46,6 +46,21 @@ const baoCao = (slugQuan: string, nhan: string) => ({
   href: `/tin-tuc/gia-thue-phong-tro-${slugQuan}`,
 });
 
+const datBan = (quan: string, nhan?: string) => ({
+  nhan: nhan ?? `Đất nền bán ${quan.replace(/^Quận /, "Q. ")}`,
+  href: areaPath("ban", "Hồ Chí Minh", quan, "dat"),
+});
+
+/** Mục cuối chung của các bài số liệu bán nhà đất: nguồn, cách tính, giới hạn (khớp trang /cach-tinh-so-lieu) */
+const mucNguonSoLieu: MucBai = {
+  h2: "Số liệu trong bài lấy từ đâu và tính thế nào?",
+  doan: [
+    "Radar tổng hợp tin đang đăng từ nhiều nguồn công khai, tính trung vị và khoảng phổ biến trên tối đa 300 tin mới nhất của từng khu vực và loại hình, và chỉ công bố khi có từ 5 tin trở lên. Tin lấy từ web không được làm mới sau 10 ngày sẽ ngừng hiển thị.",
+    "Đây là giá chào bán của người đăng, chưa phải giá chốt giao dịch và không phải định giá chính thức. Số liệu đổi theo ngày, bài ghi rõ ngày lấy số liệu ở từng mục.",
+  ],
+  lienKet: [{ nhan: "Cách Radar tính số liệu", href: "/cach-tinh-so-lieu" }],
+};
+
 export const CATEGORIES: { id: ArticleCategory | "all"; name: string }[] = [
   { id: "all", name: "Tất cả bài viết" },
   { id: "mua_ban", name: "Kinh nghiệm mua bán" },
@@ -55,6 +70,273 @@ export const CATEGORIES: { id: ArticleCategory | "all"; name: string }[] = [
 ];
 
 export const BAI_VIET: BaiViet[] = [
+  // --- BÀI SỐ LIỆU BÁN NHÀ ĐẤT 6/12/2026 (SEO + GEO) ---
+  // Nhắm các cụm Google đã hiển thị nhưng chưa có trang trả lời riêng (bán nhà Quận 7, đất Quận 12, nhà đất Dĩ An, Gò Vấp).
+  // Mọi con số lấy từ khối "Thị trường" của chính các trang khu vực trên production (trung vị, p25 đến p75, số tin) và từ tin đang đăng
+  // ngày 3 đến 6/12/2026; câu mở đầu mỗi mục trả lời thẳng câu hỏi có số + ngày để máy trả lời trích được.
+  // Khi cập nhật bài: đối chiếu lại với trang khu vực tương ứng rồi đổi cả ngày trong bài lẫn trường `ngay`.
+  {
+    slug: "gia-ban-nha-dat-quan-12-thang-12-2026",
+    tieuDe: "Giá bán nhà đất Quận 12 tháng 12/2026: nhà 6,2 tỷ, đất 53,5 triệu một m²",
+    moTa: "Nhà Quận 12 phổ biến 4,6 đến 8,29 tỷ, trung vị 6,2 tỷ (89,8 triệu/m²); đất nền trung vị 9,8 tỷ (53,5 triệu/m²). Số liệu từ tin đang đăng, cách đọc và 6 điều cần kiểm tra.",
+    ngay: "2026-12-06",
+    category: "mua_ban",
+    categoryName: "Kinh nghiệm mua bán",
+    readTime: "6 phút",
+    coverImage: "https://images.unsplash.com/photo-1570129477492-45c003edd2be?w=800&auto=format&fit=crop&q=80",
+    muc: [
+      {
+        h2: "Nhà Quận 12 giá bao nhiêu tháng 12/2026?",
+        doan: [
+          "Giá bán nhà Quận 12 tháng 12/2026: phổ biến từ 4,6 tỷ đến 8,29 tỷ, trung vị 6,2 tỷ, tương đương khoảng 89,8 triệu đồng một m². Số liệu tính từ 57 tin bán nhà đang hiển thị trên Radar vào đầu tháng 12, trong đó 55 tin có ảnh.",
+          "Cùng thời điểm Quận 12 còn 22 tin đất nền và 8 tin căn hộ. Nhà là loại nhiều tin nhất nên là mốc so sánh đáng tin nhất của quận.",
+          "Khoảng phổ biến là khoảng chứa nửa số tin ở giữa (từ phân vị 25 đến phân vị 75), nên không bị kéo lệch bởi vài tin rất rẻ hoặc rất đắt. Trung vị là mức giá nằm giữa: một nửa số tin rẻ hơn, một nửa đắt hơn.",
+        ],
+        lienKet: [nhaBan("Quận 12", "Xem nhà bán Quận 12 đang đăng"), datBan("Quận 12", "Đất nền bán Quận 12")],
+      },
+      {
+        h2: "Giá một m² thay đổi thế nào theo diện tích và hẻm?",
+        doan: [
+          "Giá một m² giảm khi diện tích tăng. Vài tin đang đăng để bạn đối chiếu:",
+        ],
+        ds: [
+          "Nhà 36 m² (4 x 10 m), một trệt một gác lửng, 2 phòng ngủ, sổ hồng riêng, hoàn công, đường bê tông 5 m khu Hiệp Thành: 2,98 tỷ, khoảng 82,1 triệu/m². Chủ nhà ghi đã giảm 270 triệu so với giá đăng trước (3,25 tỷ).",
+          "Nhà 50 m², 4 phòng ngủ, hẻm nhựa 7 m, nội thất đầy đủ: 5,6 tỷ, khoảng 111,8 triệu/m². Giá cũ ghi 5,88 tỷ.",
+          "Nhà cấp bốn gác lửng mặt tiền 111,7 m² ở phường Tân Thới Hiệp, đường nhựa 10 m: 7,5 tỷ, khoảng 67,1 triệu/m².",
+        ],
+      },
+      {
+        h2: "Khi so giá, nên so căn nào với 89,8 triệu/m²?",
+        doan: [
+          "Hãy so với các căn có diện tích gần nhau và cùng loại hẻm. Căn 50 m² ở hẻm xe hơi và căn 111 m² mặt tiền đường 10 m có giá một m² chênh gần gấp rưỡi (111,8 so với 67,1 triệu), dù cùng một quận, nên con số trung vị chỉ là điểm xuất phát chứ không phải giá của từng căn.",
+        ],
+      },
+      {
+        h2: "Tin giá rẻ bất thường có đáng tin không?",
+        doan: [
+          "Một tin bán nhà 28 m², 2 phòng ngủ, gần chợ Hiệp Thành, giá 990 triệu (khoảng 35,4 triệu/m², chưa bằng 40% mức trung vị khu vực) đang được Radar gắn nhãn Lệch giá. Nhãn này chỉ cho biết giá chênh nhiều so với các tin cùng khu vực và loại hình, không có nghĩa tin chắc chắn sai.",
+          "Giá thấp có thể do nhà nằm trong hẻm rất nhỏ, chưa tách sổ riêng, vướng quy hoạch, hoặc là tin nhử khách. Hãy hỏi rõ giấy tờ và xem nhà trực tiếp trước khi đặt cọc.",
+        ],
+        lienKet: [
+          bai("cach-nhan-biet-tin-dang-nha-dat-ao-moi-gioi-lua-dao", "Cách nhận biết tin nhà đất ảo, môi giới lừa đảo"),
+        ],
+      },
+      {
+        h2: "Đất nền Quận 12 giá bao nhiêu?",
+        doan: [
+          "Ngày 3/12/2026 Radar có 19 tin đất nền Quận 12: phổ biến từ 4,5 tỷ đến 33 tỷ, trung vị 9,8 tỷ, khoảng 53,5 triệu đồng một m². Khoảng giá rộng vì diện tích các thửa đất khác nhau nhiều, nên với đất hãy so giá một m² chứ đừng so tổng giá.",
+          "Giá một m² đất nền trung vị (53,5 triệu) thấp hơn nhà (89,8 triệu) khoảng 40%. Chênh lệch này một phần là giá trị phần nhà đã xây, và vị trí, pháp lý từng thửa cũng khác nhau, nên đây không phải cơ hội mua rẻ tự động.",
+          "Với đất, kiểm tra thêm quy hoạch, lộ giới, đường vào thửa và phần diện tích thổ cư.",
+        ],
+        lienKet: [datBan("Quận 12", "Xem đất nền Quận 12 đang đăng")],
+      },
+      {
+        h2: "Cần kiểm tra gì trước khi cọc nhà Quận 12?",
+        ds: [
+          "Sổ hồng riêng và hoàn công: tên trên sổ phải khớp người bán. Nhà xây thêm mà chưa hoàn công thì khó vay ngân hàng và khó sang tên.",
+          "Quy hoạch: tra quy hoạch của thửa đất tại ủy ban phường, tránh nhà vướng lộ giới.",
+          "Ngập: tin ghi 'không ngập' vẫn nên tự kiểm chứng bằng cách hỏi hàng xóm và đến xem sau một trận mưa lớn.",
+          "Bề rộng hẻm: hẻm xe hơi, hẻm ba gác hay hẻm xe máy khác nhau về giá lẫn khả năng bán lại. Đo chỗ hẹp nhất chứ không chỉ đầu hẻm.",
+          "Giá cuối: nhiều tin ghi cả giá cũ và giá mới. Hỏi giá chốt đã gồm thuế phí sang tên chưa.",
+          "Thu nhập cho thuê: câu 'cho thuê được 15 triệu một tháng' trong tin là ước tính của người bán, chưa phải hợp đồng thuê đang có.",
+        ],
+        lienKet: [
+          bai("kiem-tra-phap-ly-quy-hoach-mua-nha-dat", "Kiểm tra pháp lý và quy hoạch trước khi mua"),
+          bai("quy-trinh-cong-chung-sang-ten-so-hong-a-z", "Quy trình công chứng, sang tên sổ hồng"),
+          bai("thu-tuc-vay-mua-nha-tra-gop-ngan-hang-2026", "Thủ tục vay mua nhà trả góp"),
+        ],
+      },
+      mucNguonSoLieu,
+    ],
+  },
+  {
+    slug: "gia-ban-nha-go-vap-thang-12-2026",
+    tieuDe: "Giá bán nhà Gò Vấp tháng 12/2026: trung vị 8,84 tỷ, 144,5 triệu một m²",
+    moTa: "Nhà Gò Vấp phổ biến 4,26 đến 12,8 tỷ, trung vị 8,84 tỷ (144,5 triệu/m²) từ 46 tin đang đăng. Ví dụ nhà hẻm xe hơi, nhà nhỏ dưới 3 tỷ và so sánh với Quận 12.",
+    ngay: "2026-12-06",
+    category: "mua_ban",
+    categoryName: "Kinh nghiệm mua bán",
+    readTime: "5 phút",
+    coverImage: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800&auto=format&fit=crop&q=80",
+    muc: [
+      {
+        h2: "Nhà Gò Vấp giá bao nhiêu tháng 12/2026?",
+        doan: [
+          "Giá bán nhà Gò Vấp tháng 12/2026: phổ biến từ 4,26 tỷ đến 12,8 tỷ, trung vị 8,84 tỷ, khoảng 144,5 triệu đồng một m². Số liệu tính từ 46 tin bán nhà đang hiển thị trên Radar ngày 6/12, trong đó 41 tin có ảnh.",
+          "Ngoài nhà, Gò Vấp còn 11 tin căn hộ và 3 tin đất nền. Bài này chỉ nói về nhà.",
+        ],
+        lienKet: [nhaBan("Quận Gò Vấp", "Xem nhà bán Gò Vấp đang đăng")],
+      },
+      {
+        h2: "Nhà nhỏ trong hẻm Gò Vấp giá bao nhiêu?",
+        doan: ["Vài tin đang đăng để bạn đối chiếu giá một m² theo diện tích:"],
+        ds: [
+          "Nhà 21 m² (3,8 x 6 m), một trệt một lầu, 2 phòng ngủ, hẻm 3 m gần Lotte, sổ hồng riêng, hoàn công: 2,9 tỷ, khoảng 138,1 triệu/m².",
+          "Nhà 37 m², 2 phòng ngủ, 2 WC, khu bờ kè Lê Đức Thọ: 2,65 tỷ, khoảng 71,6 triệu/m².",
+          "Nhà 38 m², 3 tầng, 4 phòng ngủ, hẻm xe hơi gần Vincom Phan Văn Trị: 6,38 tỷ, khoảng 167,9 triệu/m².",
+          "Nhà 70 m², 4 phòng ngủ, 5 WC, có thang máy, gần chợ Hạnh Thông Tây: 9,6 tỷ, khoảng 137,1 triệu/m².",
+          "Biệt thự sân vườn 915 m², 8 phòng ngủ: 60 tỷ, khoảng 65,6 triệu/m².",
+        ],
+      },
+      {
+        h2: "Mua nhà dưới 3 tỷ ở Gò Vấp có được không?",
+        doan: [
+          "Được, nhưng là nhà nhỏ khoảng 20 đến 40 m²: trong các tin trên có căn 21 m² giá 2,9 tỷ và căn 37 m² giá 2,65 tỷ. Giá một m² giữa các tin dao động từ khoảng 66 đến 168 triệu: đất rộng kéo giá một m² xuống, nhà nhỏ trong hẻm xe hơi kéo lên.",
+        ],
+      },
+      {
+        h2: "Gò Vấp đắt hơn Quận 12 bao nhiêu?",
+        doan: [
+          "Cùng thời điểm, nhà Quận 12 có trung vị 6,2 tỷ và 89,8 triệu/m². Gò Vấp cao hơn khoảng 1,4 lần về tổng giá (8,84 so với 6,2 tỷ) và khoảng 1,6 lần về giá một m² (144,5 so với 89,8 triệu).",
+          "Với 6 tỷ, tính theo giá một m² trung vị bạn mua được khoảng 67 m² nhà ở Quận 12 nhưng chỉ khoảng 42 m² ở Gò Vấp. Đây là ước tính thô, thực tế phụ thuộc hẻm, kết cấu và pháp lý từng căn.",
+        ],
+        lienKet: [
+          nhaBan("Quận 12"),
+          bai("gia-ban-nha-dat-quan-12-thang-12-2026", "Giá bán nhà đất Quận 12 tháng 12/2026"),
+          bai("so-sanh-gia-ban-nha-quan-7-go-vap-quan-12-thang-12-2026", "So sánh giá nhà Quận 7, Gò Vấp, Quận 12"),
+        ],
+      },
+      {
+        h2: "Cần kiểm tra gì khi mua nhà Gò Vấp?",
+        ds: [
+          "Hẻm: tin hay ghi 'hẻm xe hơi'. Đo chỗ hẹp nhất của hẻm chứ không chỉ đầu hẻm, và đi xem vào giờ tan tầm để biết hẻm có kẹt xe không.",
+          "Hoàn công: nhiều nhà nhỏ xây thêm lầu. Chưa hoàn công thì hạn chế vay ngân hàng và khi sang tên.",
+          "Giá cuối: tin ghi 'dưới 3 tỷ còn thương lượng' thì hỏi giá chốt và ai chịu thuế phí sang tên.",
+          "Diện tích thực: so diện tích đất trên sổ với diện tích sử dụng, và hình dáng thửa (nở hậu hay tóp hậu) vì giá khác nhau.",
+        ],
+        lienKet: [
+          bai("kiem-tra-phap-ly-quy-hoach-mua-nha-dat", "Kiểm tra pháp lý và quy hoạch trước khi mua"),
+          bai("kinh-nghiem-mua-nha-hem-tphcm", "Kinh nghiệm mua nhà hẻm TP.HCM"),
+        ],
+      },
+      mucNguonSoLieu,
+    ],
+  },
+  {
+    slug: "gia-can-ho-di-an-binh-duong-thang-12-2026",
+    tieuDe: "Giá nhà đất Dĩ An tháng 12/2026: trung vị 2,5 tỷ, 46,9 triệu một m²",
+    moTa: "Bán nhà đất Dĩ An, Bình Dương: phổ biến 2,1 đến 3,6 tỷ, trung vị 2,5 tỷ (46,9 triệu/m²), gần như toàn căn hộ. Giá căn 2 phòng ngủ và cách đọc quảng cáo chiết khấu, cam kết thuê lại.",
+    ngay: "2026-12-06",
+    category: "mua_ban",
+    categoryName: "Kinh nghiệm mua bán",
+    readTime: "5 phút",
+    coverImage: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&auto=format&fit=crop&q=80",
+    muc: [
+      {
+        h2: "Nhà đất Dĩ An giá bao nhiêu tháng 12/2026?",
+        doan: [
+          "Giá bán nhà đất Dĩ An, Bình Dương tháng 12/2026: phổ biến từ 2,1 tỷ đến 3,6 tỷ, trung vị 2,5 tỷ, khoảng 46,9 triệu đồng một m². Số liệu tính từ 45 trong 49 tin đang hiển thị trên Radar ngày 6/12, tất cả 49 tin đều có ảnh.",
+          "Gần như toàn bộ là căn hộ: 44 tin căn hộ và 4 tin đất nền, nhà phố hầu như không có tin. Riêng căn hộ (40 tin tính giá) có trung vị 2,37 tỷ. Đất nền chỉ có 4 tin, trung vị 5,9 tỷ, mẫu quá nhỏ để coi là mốc giá.",
+        ],
+        lienKet: [{ nhan: "Xem tin bán nhà đất Dĩ An đang đăng", href: areaPath("ban", "Bình Dương", "TP. Dĩ An") }],
+      },
+      {
+        h2: "Căn hộ 2 phòng ngủ ở Dĩ An giá bao nhiêu?",
+        doan: ["Vài tin đang đăng, tên dự án lấy theo người đăng:"],
+        ds: [
+          "Căn 43 m², 2 phòng ngủ, 1 WC, dự án Bcons Garden: 1,7 tỷ, khoảng 39,5 triệu/m².",
+          "Căn 45 m², 2 phòng ngủ, 1 WC, cùng dự án: 1,68 tỷ (tin ghi đã gồm thuế phí sang tên), khoảng 37,3 triệu/m².",
+          "Căn 51,3 m², 2 phòng ngủ, 2 WC, tháp Green Topaz thuộc Bcons City, gần làng đại học Quốc gia: 2,25 tỷ, khoảng 43,9 triệu/m².",
+          "Căn 71,08 m², 2 phòng ngủ, 2 WC, Green Skyline: 3,8 tỷ, khoảng 53,5 triệu/m².",
+        ],
+      },
+      {
+        h2: "Giá căn hộ Dĩ An tăng theo diện tích thế nào?",
+        doan: [
+          "Căn nhỏ 43 đến 52 m² nằm quanh 1,7 đến 2,5 tỷ, căn khoảng 70 m² lên tới 3,8 tỷ. Giá một m² trong các tin trên từ khoảng 37 đến 53 triệu. Radar tổng hợp giá từ tin đăng, không xác nhận pháp lý hay tiến độ từng dự án.",
+        ],
+      },
+      {
+        h2: "Quảng cáo chiết khấu và cam kết thuê lại có đáng tin không?",
+        doan: [
+          "Nhiều tin ở Dĩ An ghi kèm chiết khấu 18 đến 20%, hỗ trợ lãi suất 0%, thanh toán 10% khi ký hợp đồng mua bán, hoặc cam kết thuê lại 12 triệu một tháng trong 2 năm từ chủ đầu tư. Cụm 'giá từ' thường chỉ căn nhỏ nhất: một tin ghi 'từ 2,1 tỷ' đi kèm dòng 'căn 2 phòng ngủ từ 3,5 tỷ'.",
+          "Đây là lời quảng cáo của người đăng. Trước khi đặt cọc, nên hỏi và yêu cầu ghi bằng văn bản:",
+        ],
+        ds: [
+          "Giá niêm yết là giá trước hay sau chiết khấu, và giá ghi trong hợp đồng mua bán là bao nhiêu.",
+          "Hỗ trợ lãi suất 0% kéo dài bao lâu, sau đó lãi suất thả nổi ở mức nào.",
+          "Cam kết thuê lại do ai chịu trách nhiệm, theo văn bản nào, và tiền thuê có được trừ vào giá bán hay không.",
+          "Tình trạng sổ hồng: căn đã có sổ riêng chưa, khi nào bàn giao, ai chịu thuế phí sang tên.",
+          "Điều kiện vay ngân hàng của dự án và mức vay tối đa.",
+        ],
+        lienKet: [
+          bai("thu-tuc-vay-mua-nha-tra-gop-ngan-hang-2026", "Thủ tục vay mua nhà trả góp ngân hàng"),
+          bai("chi-phi-an-khi-thue-can-ho-chung-cu", "Chi phí ẩn khi ở căn hộ chung cư"),
+          bai("co-nen-mua-nha-so-chung-vi-bang-gia-re", "Có nên mua nhà sổ chung vì giá rẻ"),
+        ],
+      },
+      {
+        h2: "Nên xem thêm khu nào gần Dĩ An?",
+        doan: [
+          "Thành phố Thuận An giáp Dĩ An hiện có 38 tin bán trên Radar. Nếu bạn làm việc ở khu vực này, nên so cả hai nơi theo giá một m² và quãng đường đi làm thật.",
+        ],
+        lienKet: [{ nhan: "Tin bán nhà đất Thuận An", href: areaPath("ban", "Bình Dương", "TP. Thuận An") }],
+      },
+      mucNguonSoLieu,
+    ],
+  },
+  {
+    slug: "so-sanh-gia-ban-nha-quan-7-go-vap-quan-12-thang-12-2026",
+    tieuDe: "So sánh giá bán nhà Quận 7, Gò Vấp, Quận 12: 150, 144,5 và 89,8 triệu một m²",
+    moTa: "So sánh giá bán nhà ba quận theo tin đang đăng đầu tháng 12/2026: khoảng phổ biến, trung vị tổng giá, giá một m² và số m² mua được với 6 tỷ.",
+    ngay: "2026-12-06",
+    category: "mua_ban",
+    categoryName: "Kinh nghiệm mua bán",
+    readTime: "4 phút",
+    coverImage: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&auto=format&fit=crop&q=80",
+    muc: [
+      {
+        h2: "Nhà quận nào rẻ nhất trong Quận 7, Gò Vấp và Quận 12?",
+        doan: [
+          "Trong ba quận, Quận 12 rẻ nhất: trung vị 6,2 tỷ và 89,8 triệu một m². Gò Vấp có trung vị 8,84 tỷ, 144,5 triệu một m². Quận 7 cao nhất về tổng giá với trung vị 11,5 tỷ và 150 triệu một m².",
+        ],
+        ds: [
+          "Quận 12: 57 tin, phổ biến 4,6 đến 8,29 tỷ, trung vị 6,2 tỷ, 89,8 triệu/m² (đầu tháng 12/2026).",
+          "Gò Vấp: 46 tin, phổ biến 4,26 đến 12,8 tỷ, trung vị 8,84 tỷ, 144,5 triệu/m² (ngày 6/12/2026).",
+          "Quận 7: 26 tin, phổ biến 5,95 đến 17,5 tỷ, trung vị 11,5 tỷ, 150 triệu/m² (ngày 3/12/2026).",
+        ],
+        lienKet: [nhaBan("Quận 12"), nhaBan("Quận Gò Vấp", "Nhà bán Gò Vấp"), nhaBan("Quận 7")],
+      },
+      {
+        h2: "Với 6 tỷ mua được bao nhiêu m² nhà ở ba quận này?",
+        doan: [
+          "Chia 6 tỷ cho giá một m² trung vị của từng quận, bạn mua được khoảng:",
+        ],
+        ds: [
+          "Quận 12: khoảng 67 m².",
+          "Gò Vấp: khoảng 42 m².",
+          "Quận 7: khoảng 40 m².",
+        ],
+      },
+      {
+        h2: "Ngân sách 6 tỷ nằm ở đâu so với từng quận?",
+        doan: [
+          "6 tỷ gần với trung vị Quận 12 (6,2 tỷ), thấp hơn trung vị Gò Vấp (8,84 tỷ) và nằm sát đầu khoảng phổ biến của Quận 7 (từ 5,95 tỷ). Phép chia ở trên chỉ để định hướng: nhà thật khác nhau về hẻm, kết cấu và pháp lý nên diện tích mua được có thể lệch nhiều.",
+        ],
+      },
+      {
+        h2: "Giá một m² Gò Vấp và Quận 7 gần nhau, vì sao tổng giá lại chênh?",
+        doan: [
+          "Giá một m² chỉ chênh khoảng 4% (150 so với 144,5 triệu), nhưng tổng giá trung vị chênh khoảng 30% (11,5 so với 8,84 tỷ). Điều này gợi ý nhà trong tin đăng ở Quận 7 có diện tích lớn hơn, chứ không phải đơn giá cao hơn nhiều.",
+          "Quận 7 có 26 tin, ít hơn hai quận còn lại nên số liệu dao động mạnh hơn khi có tin mới. Số liệu Quận 7 là của ngày 3/12, Gò Vấp ngày 6/12, Quận 12 đầu tháng 12, nên chỉ so sánh ở mức tương đối.",
+        ],
+      },
+      {
+        h2: "Nên chọn quận nào theo ngân sách?",
+        ds: [
+          "Cần nhà dưới 3 tỷ: có nhà nhỏ 20 đến 40 m² ở Gò Vấp (căn 21 m² giá 2,9 tỷ, căn 37 m² giá 2,65 tỷ) và nhà 36 m² ở Quận 12 (2,98 tỷ).",
+          "Ngân sách khoảng 6 tỷ và cần diện tích rộng: Quận 12 cho nhiều m² nhất trong ba quận.",
+          "Ngân sách trên 9 tỷ: Gò Vấp có nhà 70 m² có thang máy giá 9,6 tỷ; Quận 7 có khoảng phổ biến bắt đầu từ 5,95 tỷ và lên tới 17,5 tỷ.",
+        ],
+        lienKet: [
+          bai("gia-ban-nha-dat-quan-12-thang-12-2026", "Giá bán nhà đất Quận 12 tháng 12/2026"),
+          bai("gia-ban-nha-go-vap-thang-12-2026", "Giá bán nhà Gò Vấp tháng 12/2026"),
+          bai("kinh-nghiem-tra-gia-mua-nha-dat-thanh-cong", "Kinh nghiệm trả giá mua nhà đất"),
+        ],
+      },
+      mucNguonSoLieu,
+    ],
+  },
   // --- BÀI VIẾT MỚI THÁNG 12/2026: THUÊ NHÀ NGUYÊN CĂN THEO QUẬN & ĐĂNG KÝ TẠM TRÚ ---
   // Hai bài theo quận nhắm đúng cụm từ khoá đang đứng vị trí 11-16 trên Google (Search Console 3 tháng tới 30/11/2026:
   // "cho thuê nhà quận 4", "thuê nhà quận 4", "thuê nhà bình tân") và dẫn link về trang khu vực tương ứng.
