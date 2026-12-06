@@ -24,6 +24,7 @@ import { DANH_SACH_CHUYEN_DE } from "@/lib/chuyen-de";
 import { BarChart3 } from "lucide-react";
 import SanPhongHoCTA from "@/components/SanPhongHoCTA";
 import ThanhLienHeKhuVuc from "@/components/ThanhLienHeKhuVuc";
+import { cauTraLoiGia } from "@/lib/tom-tat-gia";
 
 type Deal = "ban" | "cho_thue";
 const SITE = SITE_URL;
@@ -379,6 +380,12 @@ export default async function AreaLanding({
       ? `${baseH1} (Trang ${trang})`
       : baseH1;
   const monthLabel = `tháng ${new Date().getMonth() + 1}/${new Date().getFullYear()}`;
+  const loaiGia = kindWord ? kindWord.toLowerCase() : "nhà đất";
+  const cauGia = trang === 1 ? cauTraLoiGia({
+    deal, loai: boLocCfg && district ? `${loaiGia} ${boLocCfg.nhan}` : loaiGia,
+    noi: where, thang: monthLabel, p25: p25 ?? null, p75: p75 ?? null, trungVi: medPrice ?? null, giaM2: medPpm2 ?? null,
+    soTinTinh: prices.length, tongTin: total, ngay: ngayVN(),
+  }) : null;
   // tin độc quyền hiện ở dải riêng đầu danh sách (chỉ ở trang 1 chưa phân trang) -> loại khỏi list thường cho khỏi lặp
   const idsDocQuyen = trang === 1 ? new Set(locDocQuyen(hienRows, 6).map((t) => t.id)) : new Set<string>();
   const show = trang === 1 ? hienRows.filter((r) => !idsDocQuyen.has(r.id)).slice(0, TIN_MOI_TRANG) : hienRows;
@@ -409,7 +416,7 @@ export default async function AreaLanding({
   });
   faq.push({
     q: `Làm sao biết tin ${where} trên NhaDat Radar có thật?`,
-    a: `Radar ghi rõ nguồn từng tin (${sources.slice(0, 5).join(", ")}), thời điểm Radar thấy tin lần đầu và lần gần nhất, cảnh báo tin có giá lệch ≥28% so với trung vị khu vực, và nêu dấu hiệu môi giới/chính chủ từ dữ liệu (${brokers} tin có dấu hiệu môi giới, ${owners} tin có dấu hiệu chính chủ trong ${rows.length} tin gần nhất). Luôn xem nhà trực tiếp và kiểm tra pháp lý trước khi đặt cọc.`,
+    a: `Radar ghi rõ nguồn từng tin (${sources.slice(0, 5).join(", ")}), thời điểm Radar thấy tin lần đầu và lần gần nhất, cảnh báo tin có giá lệch khỏi mặt bằng của cụm tin cùng khu vực và loại (cách tính ở trang Cách Radar tính số liệu), và nêu dấu hiệu môi giới/chính chủ từ dữ liệu (${brokers} tin có dấu hiệu môi giới, ${owners} tin có dấu hiệu chính chủ trong ${rows.length} tin gần nhất). Luôn xem nhà trực tiếp và kiểm tra pháp lý trước khi đặt cọc.`,
   });
 
   // ---- JSON-LD ----
@@ -461,6 +468,12 @@ export default async function AreaLanding({
         {newToday ? <> · <b className="text-emerald-600">{newToday} tin mới hôm nay</b></> : null}
         {" "}· tổng hợp từ {sources.length} nguồn, cập nhật hằng ngày.
       </p>
+      {/* 6/12/2026 (SEO/GEO): câu trả lời giá có số + ngày ngay dưới H1, cùng số liệu với khối "Thị trường" bên dưới */}
+      {cauGia && (
+        <p className="text-sm text-[var(--ink)] mt-2 max-w-[68ch] leading-relaxed">
+          {cauGia} <Link href="/cach-tinh-so-lieu" className="text-brand font-semibold whitespace-nowrap hover:underline">Cách tính ›</Link>
+        </p>
+      )}
       {/* 3/10 SEO: liên kết nội bộ sang báo cáo giá thuê của quận (trang tin tức) - chỉ trang phòng trọ cấp quận TP.HCM */}
       {deal === "cho_thue" && district && kind === "phong_tro" && province === "Hồ Chí Minh" && total >= 30 && (
         <p className="text-sm mt-1">
@@ -532,7 +545,7 @@ export default async function AreaLanding({
               Giá mềm hơn: {cheapest.map((s) => <Link key={s.d} href={areaPath(deal, province, s.d)} className="text-brand font-semibold">{s.d} ({fmtP(s.med, deal)})</Link>).reduce<ReactNode[]>((acc, el, i) => (i ? [...acc, ", ", el] : [el]), [])}.
             </p>
           ) : null}
-          <p className="text-[0.7rem] text-[var(--ink-faint)] mt-2">Tính từ {prices.length} tin đang hiển thị (đến 300 tin mới nhất). Tham khảo, không phải định giá chính thức.</p>
+          <p className="text-[0.7rem] text-[var(--ink-faint)] mt-2">Tính từ {prices.length} tin đang hiển thị (đến 300 tin mới nhất). Tham khảo, không phải định giá chính thức. <Link href="/cach-tinh-so-lieu" className="text-brand hover:underline">Cách Radar tính số liệu</Link>.</p>
           <div className="mt-3"><PriceTrend province={province} district={district} kind="all" deal={deal} compact /></div>
         </section>
       ) : null}
