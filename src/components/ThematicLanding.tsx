@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { DANH_SACH_CHUYEN_DE, quanDB } from "@/lib/chuyen-de";
 import { cheSoTin } from "@/lib/doc-quyen";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminDocCongKhai } from "@/lib/supabase/admin";
 import { LISTING_CARD_COLS, truyVanVoiRetry } from "@/lib/cols";
 import type { Listing } from "@/lib/types";
 import ListingCard from "@/components/ListingCard";
@@ -28,7 +28,7 @@ const layTinChuyenDe = (slug: string, quan?: string) =>
     async () => {
       const cd = DANH_SACH_CHUYEN_DE[slug];
       if (!cd) return { listings: [] as Listing[], tongTin: 0 };
-      const supabase = createAdminClient();
+      const supabase = createAdminDocCongKhai();
       let query = supabase
         .from("listings")
         .select(LISTING_CARD_COLS, { count: "exact" })

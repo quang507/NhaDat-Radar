@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { createAdminClient } from "@/lib/supabase/admin";   // chỉ đọc published trong cache chung -> tránh timeout 3s anon lúc cold burst (23/9, 11/11)
+import { createAdminDocCongKhai } from "@/lib/supabase/admin";   // chỉ đọc published trong cache chung -> tránh timeout 3s anon lúc cold burst (23/9, 11/11)
 import { unstable_cache } from "next/cache";
 import { fmtPrice, fmtPpm2, PROP, startOfDayVN, tenKhuVucGon } from "@/lib/format";
 import { median, percentile } from "@/lib/gemini";
@@ -195,7 +195,7 @@ const COLS = "id,source,source_site,source_url,deal,kind,title,description,price
  */
 const layTinKhuVuc = unstable_cache(
   async (deal: Deal, province: string, district: string | null, kind: string | null) => {
-    const supabase = createAdminClient();
+    const supabase = createAdminDocCongKhai();
     // builder bị mutate khi gọi filter -> dựng mới cho từng truy vấn
     const taoQ = () => {
       let q = supabase.from("listings").select(COLS).eq("status", "published").eq("deal", deal).eq("province", province);
@@ -247,7 +247,7 @@ const layTinKhuVuc = unstable_cache(
 const layTinBoLoc = unstable_cache(
   async (deal: Deal, province: string, district: string, kind: string, boLocSlug: string) => {
     const cfg = boLocTuSlug(boLocSlug);
-    const supabase = createAdminClient();
+    const supabase = createAdminDocCongKhai();
     const apLoc = <T extends { lte: (c: string, v: number) => T; or: (f: string) => T }>(q: T): T => {
       if (!cfg) return q;
       if ("priceMax" in cfg) return q.lte("price_vnd", cfg.priceMax);
@@ -281,7 +281,7 @@ const layTinBoLoc = unstable_cache(
 
 const layTrangTinKhuVuc = unstable_cache(
   async (deal: Deal, province: string, district: string, kind: string, trang: number) => {
-    const supabase = createAdminClient();
+    const supabase = createAdminDocCongKhai();
     const from = (trang - 1) * TIN_MOI_TRANG;
     const to = trang * TIN_MOI_TRANG - 1;
     const { data } = await truyVanVoiRetry(
@@ -659,7 +659,7 @@ export default async function AreaLanding({
 
 const layTinHub = unstable_cache(
   async (deal: Deal) => {
-    const supabase = createAdminClient();
+    const supabase = createAdminDocCongKhai();
     const taoQ = () => supabase.from("listings").select(COLS).eq("status", "published").eq("deal", deal);
     const moi = { ascending: false } as const;
     const [rhRes, tinRes, newRes] = await Promise.all([

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { xoaKhoDoc } from "@/lib/supabase/kho-doc";
 
 // 2/11 (audit 🔴4): xoá tài khoản trong app (Google Play User Data policy, Apple 5.1.1(v)).
 // Đã soát schema (schema.sql, 025, 037): profiles cascade từ auth.users -> favorites, conversations(+messages),
@@ -66,6 +67,7 @@ export async function xoaTaiKhoan(_truoc: KetQuaXoa, formData: FormData): Promis
   }
   // Xoá hẳn tin -> trigger trg_bia_mo_tin ghi bia mộ, URL cũ 301 về trang khu vực (giữ SEO)
   for (let i = 0; i < idTin.length; i += 200) await admin.from("listings").delete().in("id", idTin.slice(i, i + 200));
+  if (idTin.length) await xoaKhoDoc();   // 6/12: bỏ bản chụp kho đọc (lib/supabase/kho-doc) để lượt dựng trang kế tiếp đọc dữ liệu mới
 
   await supabase.auth.signOut({ scope: "local" }).catch(() => {});
   revalidatePath("/agents");

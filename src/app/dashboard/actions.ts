@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { xoaKhoDoc } from "@/lib/supabase/kho-doc";
 import { parseVnd } from "@/lib/vnd";
 
 export type ListingState = { ok: boolean; error?: string };
@@ -133,6 +134,7 @@ export async function createListing(
     console.error("createListing:", error.message); // không lộ lỗi Postgres ra người dùng
     return { ok: false, error: "Chưa đăng được tin, vui lòng thử lại. Nếu lặp lại, báo cho Radar kèm giờ gặp lỗi." };
   }
+  await xoaKhoDoc();   // 6/12: bỏ bản chụp kho đọc (lib/supabase/kho-doc) để lượt dựng trang kế tiếp đọc dữ liệu mới (tin môi giới vừa đăng)
   revalidatePath("/dashboard");
   revalidatePath("/");
   redirect("/dashboard");

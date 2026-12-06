@@ -4,7 +4,11 @@
 #   -> that bai thi tra lai ban .next cu, chay lai server, nhan Telegram.
 # Danh sach "file web" khop scripts/vercel-bo-qua.sh. Chay tay: powershell -File deploy_web.ps1 -Ep   (ep build du khong co commit moi)
 # Web len ban moi thi xoa bo nho dem Cloudflare (3/12/2026, xem XoaCacheCloudflare). Chi xoa cache, khong build: -XoaCache
-param([switch]$Ep, [switch]$XoaCache)
+# GOM DEPLOY (6/12/2026, anh Quang): file web doi thi CHI build trong khung dem $KhungTu-$KhungDen gio (mac dinh 02-04h).
+#   Moi lan deploy: server dung ~1 phut + mat cache ISR + xoa cache Cloudflare -> trang dung lai tu dau.
+#   Can len NGAY: commit co chu "[deploy-ngay]" trong message, hoac chay tay -Ngay (hoac -Ep: ep build ca khi khong co commit moi).
+#   Commit da deploy ghi o C:\radar-web\da-deploy.txt: build hong thi dem sau thu lai (truoc day hong la khong bao gio thu lai).
+param([switch]$Ep, [switch]$XoaCache, [switch]$Ngay, [int]$KhungTu = 2, [int]$KhungDen = 4)
 $ErrorActionPreference = 'Continue'
 $repo = 'C:\radar-web\NhaDat-Radar'
 $log = 'C:\radar-web\logs\deploy.log'
@@ -56,20 +60,45 @@ try {
   if ((Test-Path 'C:\radar-web\logs\web.log') -and ((Get-Item 'C:\radar-web\logs\web.log').Length -gt 50MB)) { Move-Item 'C:\radar-web\logs\web.log' 'C:\radar-web\logs\web.log.old' -Force }
   Set-Location $repo
   git fetch origin main 2>&1 | Out-Null
-  $cu = (git rev-parse HEAD).Trim()
+  $tepDaDeploy = 'C:\radar-web\da-deploy.txt'
+  $tepCho = 'C:\radar-web\deploy-cho.txt'
+  $tepLoi = 'C:\radar-web\deploy-loi.txt'
   $moi = (git rev-parse origin/main).Trim()
+  # Commit cua ban dang chay: lan dau chua co tep thi lay HEAD (ma da build san trong .next)
+  $cu = if (Test-Path $tepDaDeploy) { (Get-Content $tepDaDeploy -TotalCount 1).Trim() } else { (git rev-parse HEAD).Trim() }
+  if (-not $cu) { $cu = (git rev-parse HEAD).Trim() }
   if ($cu -eq $moi -and -not $Ep) { exit 0 }
 
   $doi = @(git diff --name-only $cu $moi 2>$null)
   $web = @($doi | Where-Object { $_ -match '^(src/|public/|data/|next\.config\.mjs$|package(-lock)?\.json$|tailwind\.config\.ts$|postcss\.config\.mjs$|tsconfig\.json$|next-env\.d\.ts$)' })
-  Ghi ('commit moi {0} -> {1}, {2} file doi, {3} file web' -f $cu.Substring(0, 7), $moi.Substring(0, 7), $doi.Count, $web.Count)
+  if ($web.Count -eq 0 -and -not $Ep) {
+    Ghi ('commit moi {0} -> {1}, {2} file doi, 0 file web: chi cap nhat ma, khong build' -f $cu.Substring(0, 7), $moi.Substring(0, 7), $doi.Count)
+    git reset --hard origin/main 2>&1 | Out-Null
+    Set-Content -Path $tepDaDeploy -Value $moi -Encoding ASCII
+    exit 0
+  }
+
+  $gap = $Ep -or $Ngay -or [bool](git log --format=%B "$cu..$moi" 2>$null | Select-String -SimpleMatch '[deploy-ngay]')
+  $gio = (Get-Date).Hour
+  if (-not $gap -and -not ($gio -ge $KhungTu -and $gio -lt $KhungDen)) {
+    $daBao = if (Test-Path $tepCho) { (Get-Content $tepCho -TotalCount 1).Trim() } else { '' }
+    if ($daBao -ne $moi) {
+      Ghi ('commit moi {0} -> {1}, {2} file web: CHO khung {3:00}h-{4:00}h moi build (can gap: commit co [deploy-ngay])' -f $cu.Substring(0, 7), $moi.Substring(0, 7), $web.Count, $KhungTu, $KhungDen)
+      Set-Content -Path $tepCho -Value $moi -Encoding ASCII
+    }
+    exit 0
+  }
+  # Build hong o commit nay hom nay roi thi khong thu lai lien tuc moi 5 phut (cho dem sau / commit moi / chay tay -Ep)
+  $homNay = Get-Date -Format 'yyyy-MM-dd'
+  if (-not $Ep -and (Test-Path $tepLoi) -and ((Get-Content $tepLoi -TotalCount 1).Trim() -eq "$moi|$homNay")) { exit 0 }
+
+  Ghi ('commit moi {0} -> {1}, {2} file doi, {3} file web{4}' -f $cu.Substring(0, 7), $moi.Substring(0, 7), $doi.Count, $web.Count, $(if ($gap) { ' (deploy ngay)' } else { '' }))
   git reset --hard origin/main 2>&1 | Out-Null
-  if ($web.Count -eq 0 -and -not $Ep) { Ghi 'chi doi crawler/docs/tests: khong build'; exit 0 }
 
   if ($doi -contains 'package-lock.json' -or -not (Test-Path "$repo\node_modules")) {
     Ghi 'npm ci'
     npm ci --no-audit --no-fund 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { Ghi 'npm ci LOI'; BaoTelegram 'Deploy web 146: npm ci loi, giu ban cu.'; exit 1 }
+    if ($LASTEXITCODE -ne 0) { Ghi 'npm ci LOI'; Set-Content -Path $tepLoi -Value "$moi|$homNay" -Encoding ASCII; BaoTelegram 'Deploy web 146: npm ci loi, giu ban cu.'; exit 1 }
   }
 
   if (Test-Path "$repo\.next") {
@@ -85,6 +114,7 @@ try {
   $giay = [int]((Get-Date) - $t0).TotalSeconds
   if ($rc -ne 0) {
     Ghi ('BUILD LOI rc={0} sau {1}s; tra lai ban cu' -f $rc, $giay)
+    Set-Content -Path $tepLoi -Value "$moi|$homNay" -Encoding ASCII
     ($out | Select-Object -Last 25) | ForEach-Object { Ghi ('  ' + $_) }
     if (Test-Path "$repo\.next-prev") {
       if (Test-Path "$repo\.next") { Remove-Item "$repo\.next" -Recurse -Force }
@@ -98,11 +128,14 @@ try {
   schtasks /Run /TN 'Radar Web' | Out-Null
   if (ThuTrang) {
     Ghi ('OK: web chay lai tai commit ' + $moi.Substring(0, 7))
+    Set-Content -Path $tepDaDeploy -Value $moi -Encoding ASCII
+    Remove-Item $tepLoi, $tepCho -ErrorAction SilentlyContinue
     if (Test-Path "$repo\.next-prev") { Remove-Item "$repo\.next-prev" -Recurse -Force }
     $cf = if (XoaCacheCloudflare) { ' Da xoa cache Cloudflare.' } else { ' CHUA xoa cache Cloudflare (xem deploy.log).' }
     BaoTelegram ('Deploy web 146 xong: ' + $moi.Substring(0, 7) + ' (build ' + $giay + 's).' + $cf)
   } else {
     Ghi 'SERVER KHONG LEN SAU BUILD; tra lai ban cu'
+    Set-Content -Path $tepLoi -Value "$moi|$homNay" -Encoding ASCII
     schtasks /End /TN 'Radar Web' | Out-Null
     Start-Sleep -Seconds 3
     if (Test-Path "$repo\.next-prev") {

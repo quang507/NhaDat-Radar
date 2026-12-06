@@ -15,7 +15,7 @@ Khách → Cloudflare (DNS + CDN + HTTPS) → cloudflared (máy 146, kết nối
 | Mã web (bản sao riêng, không đụng `C:\radar\NhaDat-Radar` của bot Zalo / rổ hàng) | `C:\radar-web\NhaDat-Radar` | `git fetch` + `reset --hard origin/main` |
 | Biến môi trường web (chỉ biến web cần) | `C:\radar-web\NhaDat-Radar\.env.production.local` | không commit; NEXT_PUBLIC_* được nhúng lúc build |
 | Server | Task `Radar Web` → `C:\radar-web\radar_web.cmd` | SYSTEM, bật lúc khởi động máy, `next start -p 3000 -H 127.0.0.1`, chết thì chạy lại sau 5 s |
-| Tự deploy | Task `Radar Web deploy` → `deploy_web.ps1` | 5 phút/lần: có commit mới trên `main` và có file web đổi thì build + chạy lại, lỗi thì trả bản cũ + nhắn Telegram |
+| Tự deploy | Task `Radar Web deploy` → `deploy_web.ps1` | 5 phút/lần kiểm tra, nhưng **chỉ build trong khung 02:00–04:00** khi có file web đổi (từ 6/12/2026, xem mục Gom deploy); commit chỉ đổi crawler/docs/tests thì cập nhật mã, không build; lỗi thì trả bản cũ, đêm sau thử lại |
 | Log | `C:\radar-web\logs\web.log`, `deploy.log` | tự xoay vòng khi > 50 MB / 5 MB |
 | Tunnel | Task/dịch vụ `cloudflared` | xem mục Cloudflare |
 
@@ -95,3 +95,28 @@ Zone Resources: **Include** / **Specific zone** / `nhadatradar.com`; không đ�
 (chỉ hiện một lần) rồi dán vào `dat-token-cloudflare.ps1` trên máy 146. Token này chỉ xoá được cache và đọc thông tin của một zone, không sửa
 được DNS hay cấu hình. Quyền Zone Read để script tự tìm Zone ID; thiếu quyền đó thì script hỏi tay (Zone ID ở cột phải trang Overview). Kiểm web: gọi URL kèm `?kt=<số bất kỳ>` là hỏi thẳng máy 146, gọi URL sạch là bản
 Cloudflare đang phát (xem `cf-cache-status` và `Age`).
+
+## Gom deploy và kho đọc Supabase (6/12/2026)
+
+Bối cảnh: 3/12/2026 Supabase khoá cả dự án vì vượt 5 GB egress gói Free. Phần lớn egress là trang công khai đọc lại cùng dữ liệu,
+và mỗi lần deploy làm mất cache ISR (dựng .next mới) rồi xoá cache Cloudflare nên mọi trang dựng lại từ database.
+
+**Gom deploy** (`deploy_web.ps1`):
+- Có file web đổi thì chờ khung **02:00–04:00** mới build (tham số `-KhungTu`, `-KhungDen`). Ngoài khung chỉ ghi một dòng "CHO khung" vào `deploy.log`.
+- Cần lên ngay: ghi `[deploy-ngay]` trong commit message, hoặc chạy tay `powershell -ExecutionPolicy Bypass -File C:/radar-web/deploy_web.ps1 -Ngay`.
+- Commit đang chạy ghi ở `C:/radar-web/da-deploy.txt`. Build hỏng thì ghi `deploy-loi.txt` (commit|ngày): không thử lại liên tục, đêm sau thử lại. Trước 6/12 build hỏng là không bao giờ thử lại.
+
+**Kho đọc** (`src/lib/supabase/kho-doc.ts`): client Supabase của trang công khai lưu từng truy vấn đọc (bảng `listings`, `projects`,
+`price_history`, `listing_tombstones`, rpc `cay_khu_vuc`) ra đĩa và dùng lại tới mốc làm mới kế tiếp, nên dữ liệu trang công khai là bản chụp
+theo ngày; mỗi truy vấn khác nhau chỉ chạm Supabase tối đa một lần mỗi kỳ, deploy dựng lại trang không tốn egress.
+
+| Việc | Ở đâu |
+|---|---|
+| Bật | `KHO_DOC_SUPABASE_DIR=C:/radar-web/kho-doc-supabase` trong `.env.production.local` (thư mục nằm ngoài .next nên deploy không xoá). Bỏ dòng này rồi khởi động lại web là tắt hẳn |
+| Mốc làm mới | `KHO_DOC_MOC=05:30` (giờ VN, nhiều mốc: `05:30,12:30`). 05:30 là sau lượt cào 04:00 và job hạ tin cào quá hạn 05:10 |
+| Supabase lỗi | 402 (bị khoá), 5xx, mất mạng: trả bản chụp cũ nhất còn trên đĩa (giữ 3 ngày), web vẫn chạy bằng dữ liệu hôm trước |
+| Làm mới ngay | Admin ẩn/xoá tin, môi giới đăng tin, gọi `/api/revalidate` tự bỏ hiệu lực bản chụp. Tay: ghi số mili giây hiện tại vào `C:/radar-web/kho-doc-supabase/xoa-luc.txt` |
+| Theo dõi | `web.log` in một dòng mỗi lần sang kỳ: "kho-doc: hết kỳ ...: dùng lại N, đọc Supabase M, dùng bản cũ ..." |
+| Không áp dụng | Ghi dữ liệu, đăng nhập, trang admin/dashboard, bản đồ và các truy vấn chạy trong trình duyệt khách |
+
+Đổi kèm cùng ngày: crawler web chạy 3 ngày/lần với ít trang hơn, tin cào chỉ hiện 10 ngày kể từ lần thấy đầu (migration 051, chạy pg_cron hằng ngày), ngừng cào dự án (bật lại: biến `CAO_DU_AN=1`).

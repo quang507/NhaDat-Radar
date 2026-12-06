@@ -14,7 +14,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { getAreasDaily } from "@/lib/geo";
 import { createClient } from "@/lib/supabase/server";
 import { createAnonClient } from "@/lib/supabase/anon";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminDocCongKhai } from "@/lib/supabase/admin";
 import { unstable_cache } from "next/cache";
 import { LISTING_PUBLIC_COLS, LISTING_THE_COLS } from "@/lib/cols";
 import { fmtPrice, fmtPpm2, fresh, PROP, AMEN, thumb, catChu, canonDistrict } from "@/lib/format";
@@ -200,7 +200,7 @@ const layBiaMo = (id: string) => unstable_cache(
       .select("deal,kind,province,district").eq("id", id).maybeSingle();
     if (data) return data as BiaMo;
     // Tin vừa chuyển status = 'gone' bị RLS anon ẩn trên listings -> chỉ lấy đúng 4 cột khu vực để 308 về trang khu vực thay vì 404
-    const { data: goneRow } = await createAdminClient().from("listings")
+    const { data: goneRow } = await createAdminDocCongKhai().from("listings")
       .select("deal,kind,province,district").eq("id", id).eq("status", "gone").maybeSingle();
     if (goneRow) return goneRow as BiaMo;
     if (error) throw new Error(`tombstone ${id}: ${error.code} ${error.message}`);

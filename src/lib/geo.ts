@@ -3,7 +3,7 @@ import "server-only"; // 2/11 (audit): chặn lỡ import vào client component
 // để client component dùng được.) Audit 16/8: home/search/khu vực/sitemap/đăng tin mỗi request tự select 2-5k dòng để dựng
 // cùng một cây Tỉnh->Quận->Phường; AreaLanding còn gọi 2 lần (metadata + page).
 import { unstable_cache } from "next/cache";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminDocCongKhai } from "@/lib/supabase/admin";
 import { canonDistrict } from "@/lib/format";
 import { truyVanVoiRetry } from "@/lib/cols";
 import { kiemCayRpc } from "@/lib/cay-khu-vuc";
@@ -56,7 +56,7 @@ function dungCay(nhom: Nhom[], phuong: PhuongRow[], srcs: Iterable<string>, tota
 }
 
 async function fetchAreas(): Promise<AreaTree> {
-  const sb = createAdminClient(); // chỉ đọc published, không phụ thuộc user -> cache chung an toàn
+  const sb = createAdminDocCongKhai(); // chỉ đọc published, không phụ thuộc user -> cache chung an toàn
   // 3/10 (egress) & 14/11 (Hướng B): đếm sẵn ở DB bằng rpc cay_khu_vuc (migration 033). Lỗi DB thì ném lỗi, không cache cây rỗng.
   const { data } = await truyVanVoiRetry(() => sb.rpc("cay_khu_vuc"), "areas:rpc");
   const c = kiemCayRpc(data);

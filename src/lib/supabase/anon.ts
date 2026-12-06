@@ -1,13 +1,17 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { fetchKhoDoc } from "./kho-doc";
 
 // Client anon KHÔNG cookie cho route handler công khai (chat, định giá):
 // chỉ đọc được dữ liệu mà RLS cho phép (tin published) - dùng làm lưới an toàn
 // thay vì service-role vốn bỏ qua RLS (lỡ quên .eq("status","published") là lộ tin ẩn).
+// 6/12/2026: đọc qua KHO ĐỌC (lib/supabase/kho-doc) - bản chụp theo ngày trên đĩa máy 146, tắt khi chưa đặt
+// KHO_DOC_SUPABASE_DIR. Ghi (POST/PATCH/DELETE) và bảng không công khai vẫn đi thẳng Supabase.
 export function createAnonClient() {
+  const f = fetchKhoDoc("anon");
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
+    { auth: { persistSession: false, autoRefreshToken: false }, ...(f ? { global: { fetch: f } } : {}) },
   );
 }
 

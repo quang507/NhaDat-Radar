@@ -3,7 +3,7 @@ export const revalidate = 21600; // Cache ISR 6 giờ trên CDN Vercel - bot cà
 import fs from "node:fs";
 import path from "node:path";
 import Link from "next/link";
-import { createAdminClient } from "@/lib/supabase/admin";   // chỉ đọc status=published + LISTING_THE_COLS trong cache chung, tránh timeout 3s anon lúc build song song
+import { createAdminDocCongKhai } from "@/lib/supabase/admin";   // chỉ đọc status=published + LISTING_THE_COLS trong cache chung, tránh timeout 3s anon lúc build song song
 import { LISTING_THE_COLS, truyVanVoiRetry } from "@/lib/cols";
 import ListingCard from "@/components/ListingCard";
 import DaiDocQuyen, { locDocQuyen } from "@/components/DaiDocQuyen";
@@ -44,7 +44,7 @@ import { unstable_cache } from "next/cache";
 // vấn Supabase. Cache 5 phút theo BỘ LỌC trên URL (dữ liệu chỉ đổi mỗi lượt crawl 4 tiếng) - 23/9.
 const layTinTrangChu = unstable_cache(
   async (deal?: string, kind?: string, province?: string, bedrooms?: string, priceMax?: string, q?: string) => {
-    const supabase = createAdminClient();
+    const supabase = createAdminDocCongKhai();
     // builder của supabase-js bị MUTATE khi gọi filter -> mỗi truy vấn phải dựng mới từ hàm này
     const taoQuery = () => {
       let query = supabase.from("listings").select(LISTING_THE_COLS).eq("status", "published");

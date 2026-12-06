@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { timingSafeEqual } from "node:crypto";
+import { xoaKhoDoc } from "@/lib/supabase/kho-doc";
 
 // 2/11 (audit): so sánh thời gian hằng, lệch độ dài thì trả false trước (timingSafeEqual ném lỗi)
 function khopBiMat(a: string, b: string): boolean {
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
   if (!Array.isArray(tags) || !tags.length || tags.length > 1000 || !tags.every((t) => typeof t === "string" && TAG_HOP_LE.test(t))) {
     return NextResponse.json({ ok: false, error: "tags: 1-1000 tag dạng tin:<uuid> hoặc ds-tin" }, { status: 400 });
   }
+  await xoaKhoDoc();   // 6/12: bỏ bản chụp kho đọc (lib/supabase/kho-doc) để lượt dựng trang kế tiếp đọc dữ liệu mới
   for (const t of new Set(tags as string[])) revalidateTag(t);
   return NextResponse.json({ ok: true, revalidated: tags.length });
 }
@@ -44,6 +46,7 @@ export async function GET(req: NextRequest) {
   if (loi) return loi;
 
   try {
+    await xoaKhoDoc();   // 6/12: bỏ bản chụp kho đọc (lib/supabase/kho-doc) để lượt dựng trang kế tiếp đọc dữ liệu mới
     const path = req.nextUrl.searchParams.get("path");
     const tag = req.nextUrl.searchParams.get("tag");
 

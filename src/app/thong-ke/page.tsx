@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 
 import Link from "next/link";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminDocCongKhai } from "@/lib/supabase/admin";
 import { unstable_cache } from "next/cache";
 import { truyVanVoiRetry } from "@/lib/cols";
 import ThongKeView from "./ThongKeView";
@@ -163,7 +163,7 @@ const tinThongKe = unstable_cache(
   async (city: string, deal: string) => {
     const { data } = await truyVanVoiRetry(
       () =>
-        createAdminClient()
+        createAdminDocCongKhai()
           .from("listings")
           .select("id,title,price_vnd,area_m2,price_per_m2,district,lat,lng,kind,deal")
           .eq("status", "published")
@@ -182,7 +182,7 @@ const tinThongKe = unstable_cache(
 
 const chuoiGia = unstable_cache(
   async (city: string, deal: string) => {
-    const supabase = createAdminClient();
+    const supabase = createAdminDocCongKhai();
     const { data } = await supabase
       .from("price_history")
       .select("day,median_ppm2,n")
