@@ -6,7 +6,8 @@
 # Web len ban moi thi xoa bo nho dem Cloudflare (3/12/2026, xem XoaCacheCloudflare). Chi xoa cache, khong build: -XoaCache
 # GOM DEPLOY (6/12/2026, anh Quang): file web doi thi CHI build trong khung dem $KhungTu-$KhungDen gio (mac dinh 02-04h).
 #   Moi lan deploy: server dung ~1 phut + mat cache ISR + xoa cache Cloudflare -> trang dung lai tu dau.
-#   Can len NGAY: commit co chu "[deploy-ngay]" trong message, hoac chay tay -Ngay (hoac -Ep: ep build ca khi khong co commit moi).
+#   Can len NGAY: DONG TIEU DE commit co chu "[deploy-ngay]", hoac chay tay -Ngay (hoac -Ep: ep build ca khi khong co commit moi).
+#   Chi do dong tieu de: 6/12 do ca than commit, mot commit chi NHAC toi chu nay trong phan mo ta da bi build ngay.
 #   Commit da deploy ghi o C:\radar-web\da-deploy.txt: build hong thi dem sau thu lai (truoc day hong la khong bao gio thu lai).
 param([switch]$Ep, [switch]$XoaCache, [switch]$Ngay, [int]$KhungTu = 2, [int]$KhungDen = 4)
 $ErrorActionPreference = 'Continue'
@@ -78,7 +79,7 @@ try {
     exit 0
   }
 
-  $gap = $Ep -or $Ngay -or [bool](git log --format=%B "$cu..$moi" 2>$null | Select-String -SimpleMatch '[deploy-ngay]')
+  $gap = $Ep -or $Ngay -or [bool](git log --format=%s "$cu..$moi" 2>$null | Select-String -SimpleMatch '[deploy-ngay]')
   $gio = (Get-Date).Hour
   if (-not $gap -and -not ($gio -ge $KhungTu -and $gio -lt $KhungDen)) {
     $daBao = if (Test-Path $tepCho) { (Get-Content $tepCho -TotalCount 1).Trim() } else { '' }

@@ -103,7 +103,7 @@ và mỗi lần deploy làm mất cache ISR (dựng .next mới) rồi xoá cach
 
 **Gom deploy** (`deploy_web.ps1`):
 - Có file web đổi thì chờ khung **02:00–04:00** mới build (tham số `-KhungTu`, `-KhungDen`). Ngoài khung chỉ ghi một dòng "CHO khung" vào `deploy.log`.
-- Cần lên ngay: ghi `[deploy-ngay]` trong commit message, hoặc chạy tay `powershell -ExecutionPolicy Bypass -File C:/radar-web/deploy_web.ps1 -Ngay`.
+- Cần lên ngay: ghi `[deploy-ngay]` ở **dòng tiêu đề** commit (phần mô tả không tính), hoặc chạy tay `powershell -ExecutionPolicy Bypass -File C:/radar-web/deploy_web.ps1 -Ngay`.
 - Commit đang chạy ghi ở `C:/radar-web/da-deploy.txt`. Build hỏng thì ghi `deploy-loi.txt` (commit|ngày): không thử lại liên tục, đêm sau thử lại. Trước 6/12 build hỏng là không bao giờ thử lại.
 
 **Kho đọc** (`src/lib/supabase/kho-doc.ts`): client Supabase của trang công khai lưu từng truy vấn đọc (bảng `listings`, `projects`,
