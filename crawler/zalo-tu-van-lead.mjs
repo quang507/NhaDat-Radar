@@ -495,6 +495,7 @@ export function taoTuVan({ sb, kho, cong, goiAI, tuDong = BOT_TU_DONG_TRA_LOI_KH
   async function tuGuiNhan({ uid, chu, kieu = "chu" }) {
     if (!uid) return;
     if (kieu === "chu" && cong.laTiengVong(uid, chu)) return;
+    if (kieu === "anh" && cong.laTiengVongAnh?.(uid)) return;   // ảnh bot vừa gửi kèm lời mời, không phải người thật
     const luc = now();
     const h = await kho.lay(uid);
     themTin(h, "nguoi", chu, kieu, luc);

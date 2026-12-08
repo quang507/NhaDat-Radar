@@ -19,7 +19,8 @@ import { qualityGate, BDS_KEYWORD, PHONE_RE, AREA_HINT } from "./quality-gate.mj
 import { canonProvince, quanTheoDB } from "./chung.mjs";
 import { taoTuVan, BOT_TU_DONG_TRA_LOI_KHACH, soanTinSanKhach, timPhongPhuHop, TIEN_ICH } from "./zalo-tu-van-lead.mjs";
 import { taoKhoHoiThoai, themTin } from "./zalo-hoi-thoai.mjs";
-import { laBaiMoiGioiTimHang, SYS_MG, timCanChoMoiGioi, soanTinHopTac, khoaTrung } from "./san-moi-gioi.mjs";
+import { laBaiMoiGioiTimHang, SYS_MG, timCanChoMoiGioi, soanTinHopTac, khoaTrung, coTenDuAn, nhuCauMoiGioi, duocMoi, laYeuCauDung, taoSoChan } from "./san-moi-gioi.mjs";
+import { taiAnhTam } from "./zalo-anh.mjs";
 import { taoCongGui, trongGioIm } from "./zalo-gui.mjs";
 
 // Zalo cá nhân của chủ: bot bỏ qua tin từ số này (không coi là khách, không tự trả lời)
@@ -120,9 +121,10 @@ async function classify(text) {
 
 // ---- Chat 1-1 với khách: trạng thái bền + cổng gửi duy nhất + bộ tư vấn (xem zalo-tu-van-lead.mjs) ----
 const chayCli = (args) => new Promise((resolve, reject) =>
-  execFile(CLI, [...ZALO.pre, "--json", ...args], { timeout: 30_000, windowsHide: true }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
+  execFile(CLI, [...ZALO.pre, "--json", ...args], { timeout: args[1] === "send-image" ? 120_000 : 30_000, windowsHide: true }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
 const khoHoiThoai = taoKhoHoiThoai({ sb });
 const congGui = taoCongGui({ cli: chayCli });
+const soChan = taoSoChan({ sb });
 const tuVan = taoTuVan({ sb, kho: khoHoiThoai, cong: congGui, goiAI: goiGeminiJSON });
 console.log(`Chat 1-1: ${BOT_TU_DONG_TRA_LOI_KHACH ? "bot được tự trả lời câu hỏi dữ kiện" : "bot chỉ ghi nhận hội thoại, không tự trả lời (ZALO_AUTO_REPLY_KHACH tắt)"}`);
 
@@ -443,58 +445,63 @@ async function sanKhachMoiGioi({ groupId, senderId, senderName, text }) {
   if (lichSuTheMG.length >= MAX_THE_MG_NGAY) return;
   daBaoMoiGioi.set(khoa, nowMs);
 
+  // 8/12: rổ hàng không có căn dự án; người đã bảo dừng / vừa được mời / đang chat với người thật thì để yên
+  if (coTenDuAn(text)) return;
+  if (await soChan.daChan(senderId)) return;
+  const h = await khoHoiThoai.lay(senderId);
+  const lyDoBo = duocMoi(h, nowMs);
+  if (lyDoBo) {
+    if (lyDoBo === "da_bao_dung") await soChan.chan(senderId, "đã nhắn từ chối trong hội thoại");
+    return;
+  }
+
   console.log(`🤝 [Săn MG] ${senderName} (${senderId}): "${text.slice(0, 60)}"`);
   const nhomInfo = thongTinNhom.get(String(groupId));
   const khuVucNhom = (nhomInfo?.khu_vuc || []).filter((k) => !/^(Hồ Chí Minh|TP\.?\s*HCM|Bình Dương)$/i.test(k));
   const boiCanh = nhomInfo ? `\n\n--- BỐI CẢNH NHÓM ZALO ---\nTên nhóm: ${nhomInfo.ten || ""}${khuVucNhom.length ? `\nKhu vực mặc định của nhóm: ${khuVucNhom.join(", ")}` : ""}` : "";
-  const nhuCau = chuanHoaNhuCau(await goiGeminiJSON(`${SYS_MG}\n${SCHEMA_TIM}\n\n--- TIN TRONG NHÓM ZALO ---\n${text}${boiCanh}`));
+  const nhuCau = nhuCauMoiGioi(await goiGeminiJSON(`${SYS_MG}\n${SCHEMA_TIM}\n\n--- TIN TRONG NHÓM ZALO ---\n${text}${boiCanh}`), text);
   if (!nhuCau || nhuCau.deal !== "thue") { console.log("  - bỏ (không phải tìm thuê cho khách)"); return; }
-  if (!nhuCau.quan.length && khuVucNhom.length) nhuCau.quan = [...khuVucNhom];
+  if (coTenDuAn(text, nhuCau.du_an)) { console.log(`  - bỏ (khách đòi đúng dự án ${nhuCau.du_an || ""})`); return; }
+  if (!nhuCau.quan.length && khuVucNhom.length) { nhuCau.quan = [...khuVucNhom]; nhuCau.quanSuyRa = true; }
 
   let canKhop = [];
-  try { canKhop = await timCanChoMoiGioi({ sb, nhuCau }); }
+  try { canKhop = await timCanChoMoiGioi({ sb, nhuCau, toiDa: 1 }); }
   catch (e) { console.error("  (tra rổ hàng lỗi:", e.message, ")"); return; }
   if (!canKhop.length) {
     console.log(`  - không có căn khớp (quận: ${nhuCau.quan.join(", ") || "?"}, giá: ${nhuCau.gia_tu || "?"}-${nhuCau.gia_den || "?"})`);
     return;
   }
 
-  // Ghi hội thoại (tên môi giới) để bot nhận ra khi họ nhắn lại
-  const h = await khoHoiThoai.lay(senderId);
+  // Ghi hội thoại (tên môi giới + căn đã gửi) để bot nhận ra khi họ nhắn lại
   if (senderName) h.ten = senderName;
-  const tinMoi = soanTinHopTac({ senderName, canKhop });
+  h.listing_id = canKhop[0].id;
   await khoHoiThoai.luu(h);
 
-  // Tự động gửi tin riêng cho môi giới (ngoài giờ nghỉ đêm)
-  let daGui = false;
-  let lyDoLoi = "";
-  const gioDem = trongGioIm(nowMs, [22, 7]);
+  if (trongGioIm(nowMs, [22, 7])) { console.log(`  (đang giờ nghỉ đêm 22h-7h, không tự nhắn)`); return; }
 
-  if (!gioDem) {
-    try {
-      const guiRes = await congGui.gui(senderId, tinMoi, { loai: "khach_tu_dong", type: "0" });
-      if (guiRes?.ok !== false) {
-        daGui = true;
-        themTin(h, "bot", tinMoi, "chu", nowMs);
-        await khoHoiThoai.luu(h);
-        console.log(`  ✓ Đã tự động gửi câu mời hợp tác cho ${senderName || senderId}`);
-      } else {
-        lyDoLoi = guiRes?.lyDo || "bị chặn";
-        console.error(`  (tự gửi tin hợp tác bị chặn: ${lyDoLoi})`);
-      }
-    } catch (e) {
-      lyDoLoi = e.message;
-      console.error("  (lỗi gửi tin hợp tác:", e.message, ")");
+  // Ảnh của đúng căn được chọn (đọc riêng 1 dòng cho đỡ tốn egress)
+  const { data: tinAnh } = await sb.from("listings").select("images").eq("id", canKhop[0].id).maybeSingle();
+  const { tep, don } = await taiAnhTam(tinAnh?.images, 3);
+  try {
+    const tinMoi = soanTinHopTac({ senderName, canKhop, nhuCau, coAnh: tep.length > 0 });
+    const guiRes = await congGui.gui(senderId, tinMoi, { loai: "khach_tu_dong", type: "0" });
+    if (guiRes?.ok === false) {
+      console.log(`  - chưa gửi được tin hợp tác cho ${senderName || senderId} (${guiRes.lyDo || "bị chặn"})`);
+      return;
     }
-  } else {
-    console.log(`  (đang giờ nghỉ đêm 22h-7h, tạm giữ câu mời, không tự nhắn)`);
-  }
-
-  if (daGui) {
     lichSuTheMG.push(nowMs);
-    console.log(`  ✓ Đã tự gửi tin hợp tác cho ${senderName || senderId}`);
-  } else {
-    console.log(`  - chưa gửi được tin hợp tác cho ${senderName || senderId}${lyDoLoi ? ` (${lyDoLoi})` : ""}`);
+    h.mg_moi_luc = nowMs;
+    themTin(h, "bot", tinMoi, "chu", nowMs);
+    await khoHoiThoai.luu(h);
+    if (tep.length) {
+      const anh = await congGui.guiAnh(senderId, tep, { loai: "khach_tu_dong" });
+      if (!anh.ok) console.error(`  (gửi ảnh lỗi: ${anh.loi || anh.lyDo})`);
+    }
+    console.log(`  ✓ Đã tự gửi tin hợp tác cho ${senderName || senderId} (${tep.length} ảnh)`);
+  } catch (e) {
+    console.error("  (lỗi gửi tin hợp tác:", e.message, ")");
+  } finally {
+    don();
   }
 }
 
@@ -708,6 +715,7 @@ function startListener() {
         else {
           const ten = d.dName || d.sender?.name || d.displayName || d.name || null;
           console.log(`← [1-1 ${fromId}${ten ? ` (${ten})` : ""}] ${text ? text.slice(0, 80) : `[${kieu}]`}`);
+          if (laYeuCauDung(text)) await soChan.chan(fromId, text);
           await tuVan.khachNhan({ uid: fromId, ten, chu: text, kieu });
         }
       } catch (e) { console.error("tư vấn 1-1 lỗi:", e.message); }

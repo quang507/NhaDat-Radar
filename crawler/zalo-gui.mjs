@@ -114,6 +114,46 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
     return viec;
   }
 
+  // Ảnh bot gửi vọng về thành tin "tự gửi" không có chữ: đếm số ảnh đang chờ để không tưởng là người thật chat tay
+  const anhVong = new Map();    // thread -> [hạn]
+  function laTiengVongAnh(thread) {
+    const ds = (anhVong.get(String(thread)) || []).filter((han) => han > now());
+    const co = ds.length > 0;
+    ds.shift();
+    anhVong.set(String(thread), ds);
+    return co;
+  }
+
+  /** Gửi ảnh (đường dẫn tệp) cho một người, cùng giờ im và hạn mức chung với tin chữ */
+  function guiAnh(thread, tep, { loai = "", type = "0" } = {}) {
+    thread = String(thread);
+    if (!tep?.length) return Promise.resolve({ ok: false, lyDo: "rong" });
+    const luc0 = now();
+    const chan = lyDoChan(thread, "(ảnh)", loai === "khach_tu_dong" && trongGioIm(luc0, ch.gioIm) ? loai : "anh", luc0);
+    if (chan) return Promise.resolve({ ok: false, lyDo: chan });
+    dauKhach.push(luc0);
+    const viec = hangDoi.then(async () => {
+      await ngu(1500 + Math.round(rand() * 2000));
+      const han = now() + ch.tiengVongMs;
+      anhVong.set(thread, [...(anhVong.get(thread) || []), ...tep.map(() => han)]);
+      let out;
+      try {
+        out = String(await cli(["msg", "send-image", "-t", String(type), thread, ...tep]) ?? "");
+      } catch (e) {
+        // quá hạn hay đứt giữa chừng thì ảnh có thể ĐÃ đi: giữ chỗ chờ tiếng vọng
+        return { ok: false, lyDo: "loi_cli", loi: e.message };
+      }
+      if (out.includes("✗")) {   // CLI báo rõ là không gửi được
+        anhVong.set(thread, (anhVong.get(thread) || []).filter((h) => h !== han));
+        const i = dauKhach.indexOf(luc0); if (i >= 0) dauKhach.splice(i, 1);
+        return { ok: false, lyDo: "loi_cli", loi: out.slice(0, 200) };
+      }
+      return { ok: true };
+    });
+    hangDoi = viec.catch(() => {});
+    return viec;
+  }
+
   function react(msgId, thread, reaction = "/-heart", { type = "1", cliMsgId = null } = {}) {
     const viec = hangDoi.then(async () => {
       await ngu(500 + Math.round(rand() * 1000));
@@ -131,5 +171,5 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
     return viec;
   }
 
-  return { gui, react, laTiengVong };
+  return { gui, guiAnh, react, laTiengVong, laTiengVongAnh };
 }
