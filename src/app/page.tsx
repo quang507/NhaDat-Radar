@@ -176,14 +176,14 @@ export default async function Home() {
       {!hasFilter && (
         <section className="band-zalo mt-1 mb-5 order-2">
           <Link
-            href="/listings/df3a7f4f-048a-4cce-a271-bc9c19ad32f5"
+            href="/listings/58aeaae0-836a-41fb-b3e0-531b216e9cbf"
             className="group flex flex-col md:flex-row items-stretch overflow-hidden transition"
           >
-            {/* Ảnh phòng khách thông tầng giếng trời */}
+            {/* Ảnh mặt tiền (đã cắt bỏ biển số nhà). 12/2026: tin ký gửi Trần Quốc Toản Q3 thay tin compound Bình Phú, tin Bình Phú về lại tin thường */}
             <div className="relative md:w-5/12 h-40 sm:h-52 md:h-auto overflow-hidden shrink-0">
               <img
-                src="/hero.jpg"
-                alt="Cho thuê nhà compound Bình Phú Quận 6"
+                src="/tieu-diem-q3.jpg"
+                alt="Bán nhà hẻm Trần Quốc Toản Quận 3"
                 fetchPriority="high"
                 className="w-full h-full md:absolute md:inset-0 object-cover group-hover:scale-105 transition duration-500"
               />
@@ -202,25 +202,25 @@ export default async function Home() {
                     Tin độc quyền Radar
                   </span>
                   <span className="text-white/50 text-xs">·</span>
-                  <span className="text-xs text-white/80">Đường Hậu Giang, P.11, Q.6</span>
+                  <span className="text-xs text-white/80">Khu vực Trần Quốc Toản, Q.3</span>
                 </div>
                 <h2 className="text-base sm:text-lg font-bold text-white group-hover:text-emerald-300 transition leading-snug mb-2">
-                  Cho thuê nhà compound Bình Phú · 60m² · 4 tầng · Xe hơi vô nhà
+                  Bán nhà hẻm Trần Quốc Toản · Trệt 2 lầu · Sổ hồng hoàn công
                 </h2>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-white/90 mb-3">
-                  <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">3 Phòng ngủ</span>
+                  <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">2 Phòng ngủ</span>
                   <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">3 WC</span>
-                  <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">Đường 10m</span>
-                  <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">Full nội thất</span>
-                  <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">Cạnh CV Phú Lâm</span>
+                  <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">Cách mặt tiền 10m</span>
+                  <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">Nhà mới, có nội thất</span>
+                  <span className="px-2 py-0.5 rounded-sm bg-emerald-950/70 border border-emerald-400/25 text-white font-medium">Gần chợ Tân Định</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between pt-2.5 border-t border-white/15 mt-auto">
                 <div>
-                  <div className="text-overline uppercase tracking-wider text-white/65">Giá thuê trực tiếp</div>
+                  <div className="text-overline uppercase tracking-wider text-white/65">Giá bán</div>
                   <div className="text-lg sm:text-xl font-extrabold text-amber-400">
-                    24 triệu<span className="text-xs font-normal text-white/80">/tháng</span>
+                    4,48 tỷ
                   </div>
                 </div>
                 <span className="btn !py-2 !px-4 text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-emerald-950 border-emerald-400 rounded-md transition inline-flex items-center gap-1.5 shadow-xs">
