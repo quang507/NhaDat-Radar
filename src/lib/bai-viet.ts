@@ -2,7 +2,7 @@
 import { areaPath } from "./slug";
 
 /**
- * Một mục của bài. Thứ tự hiển thị: doan -> bang -> ds -> doanSau -> lienKet (một dòng "Xem thêm").
+ * Một mục của bài. Thứ tự hiển thị: doan -> hinh -> bang -> ds -> doanSau -> lienKet (một dòng "Xem thêm").
  * Tiêu đề mục KHÔNG cần là câu hỏi: chỉ mục nào kết thúc bằng "?" mới vào FAQPage JSON-LD (10/12/2026: bắt mọi
  * tiêu đề thành câu hỏi làm bài đọc như mẫu AI).
  */
@@ -11,6 +11,8 @@ export type MucBai = {
   doan?: string[];
   /** bảng số liệu: cot = tiêu đề cột, dong = các hàng (cùng số ô với cot) */
   bang?: { cot: string[]; dong: string[][]; chuThich?: string };
+  /** biểu đồ / hình minh hoạ tự vẽ trong public/tin-tuc/ (không dùng ảnh kho, xem ghi chú 10/12/2026 ở trang bài) */
+  hinh?: { src: string; alt: string; rong: number; cao: number; chuThich?: string };
   ds?: string[];
   doanSau?: string[];
   lienKet?: { nhan: string; href: string }[];
@@ -27,6 +29,8 @@ export type BaiViet = {
   categoryName: string;
   readTime: string;
   coverImage: string;
+  /** ảnh bìa hiện dưới tiêu đề: src (SVG) cho trang, png 1200x630 cho ảnh xem trước khi chia sẻ link */
+  anhBia?: { src: string; png: string; alt: string };
   featured?: boolean;
   /** ngày sửa nội dung gần nhất (ISO), hiện cạnh ngày đăng và vào dateModified */
   capNhat?: string;
@@ -77,6 +81,130 @@ export const CATEGORIES: { id: ArticleCategory | "all"; name: string }[] = [
 ];
 
 export const BAI_VIET: BaiViet[] = [
+  {
+    slug: "tien-dien-phong-tro-4000d-co-dung-luat-khong",
+    tieuDe: "Tiền điện phòng trọ 4.000đ một số: đúng hay sai luật từ khi có Nghị định 133/2026",
+    moTa: "Từ 25/5/2026, chủ trọ thu tiền điện vượt hoá đơn có thể bị phạt 20 đến 30 triệu. Cách tự tính theo giá 5 bậc mới và việc nên làm khi bị thu cao.",
+    ngay: "2026-12-11",
+    category: "thue_nha",
+    categoryName: "Cẩm nang thuê phòng",
+    readTime: "7 phút",
+    coverImage: "/tin-tuc/tien-dien-phong-tro/bia.png",
+    anhBia: {
+      src: "/tin-tuc/tien-dien-phong-tro/bia.svg",
+      png: "/tin-tuc/tien-dien-phong-tro/bia.png",
+      alt: "So sánh giá điện mỗi kWh: 4.000đ ghi trên tin cho thuê, 3.844đ bậc cao nhất và 2.289đ bậc 2, chưa VAT",
+    },
+    ghiChu: "Căn cứ: Nghị định 133/2026/NĐ-CP về xử phạt vi phạm hành chính trong lĩnh vực điện lực (hiệu lực 25/5/2026), Thông tư 60/2025/TT-BCT về giá bán điện, biểu giá điện sinh hoạt 5 bậc theo Quyết định 2892/QĐ-BCT áp dụng từ 1/11/2026, theo Báo Chính phủ, Người Lao Động, Tuổi Trẻ và EVN, đối chiếu ngày 11/12/2026. Giá điện trên tin đếm từ 12.390 phòng cho thuê trên Radar ngày 10/12/2026. Con số cho nhà bạn, hỏi điện lực khu vực.",
+    muc: [
+      {
+        h2: "Quy định mới nói gì",
+        doan: [
+          "Nghị định 133/2026/NĐ-CP về xử phạt vi phạm hành chính trong lĩnh vực điện lực có hiệu lực từ 25/5/2026. Người cho thuê nhà mua điện theo giá bán lẻ sinh hoạt mà thu tiền điện của người thuê cao hơn quy định có thể bị phạt từ 20 đến 30 triệu đồng.",
+          "Theo Tuổi Trẻ và Người Lao Động, chủ nhà còn phải trả lại phần thu vượt cho người thuê. Người Lao Động viết thêm: không tìm được người thuê thì khoản này nộp vào ngân sách.",
+          "Sở Công Thương TP.HCM giải thích thế nào là cao hơn quy định: khi người thuê không tự ký hợp đồng mua điện, tổng tiền điện chủ nhà thu trong tháng không được vượt số tiền trên hoá đơn điện lực gửi. Chủ nhà cũng không được cộng chi phí vận hành vào giá điện. Khoản đó phải tách ra thành phí dịch vụ hoặc phí quản lý.",
+          "Khai sai số người dùng điện để được định mức cao hơn, hoặc không báo điện lực khi số người thuê thay đổi, bị phạt riêng từ 3 đến 5 triệu đồng.",
+        ],
+      },
+      {
+        h2: "Giá điện sinh hoạt hiện nay có 5 bậc",
+        doan: [
+          "Từ 1/11/2026, biểu giá điện sinh hoạt rút từ 6 bậc xuống 5 bậc theo Quyết định 2892/QĐ-BCT. Nhiều bài báo viết trước tháng 11 vẫn dùng bảng 6 bậc cũ, nên khi đọc nhớ xem ngày đăng.",
+        ],
+        bang: {
+          cot: ["Bậc", "Số điện trong tháng", "Giá mỗi kWh"],
+          dong: [
+            ["Bậc 1", "0 đến 100 kWh", "1.901đ"],
+            ["Bậc 2", "101 đến 200 kWh", "2.289đ"],
+            ["Bậc 3", "201 đến 400 kWh", "2.894đ"],
+            ["Bậc 4", "401 đến 700 kWh", "3.456đ"],
+            ["Bậc 5", "Từ 701 kWh", "3.844đ"],
+          ],
+          chuThich: "Giá chưa gồm VAT. Nguồn: EVN, Quyết định 2892/QĐ-BCT.",
+        },
+        doanSau: [
+          "Mức 4.000đ một số hay gặp trên tin cho thuê cao hơn cả bậc 5, giá dành cho phần dùng từ số 701 trở lên của một hộ, khi chưa tính thuế.",
+        ],
+      },
+      {
+        h2: "Người thuê trọ được tính điện thế nào",
+        doan: [
+          "Thông tư 60/2025/TT-BCT có cách tính riêng cho người thuê nhà. Cách nào áp dụng cho bạn tuỳ vào thời hạn thuê và việc đăng ký cư trú:",
+        ],
+        ds: [
+          "Thuê từ 12 tháng trở lên và có đăng ký tạm trú: bạn hoặc người đại diện được ký hợp đồng mua điện thẳng với điện lực và trả theo bậc thang như một hộ gia đình.",
+          "Chủ nhà khai báo người thuê với điện lực: cứ 4 người được tính là 1 hộ. Nhà có 20 người thuê được định mức của 5 hộ, nên phần lớn số điện rơi vào các bậc rẻ.",
+          "Thuê dưới 12 tháng, hoặc chủ nhà không khai đủ số người: toàn bộ số điện tính theo giá bậc 2, hiện là 2.289đ một kWh chưa VAT.",
+        ],
+        lienKet: [bai("dang-ky-tam-tru-khi-thue-tro-vneid", "Đăng ký tạm trú trên VNeID")],
+      },
+      {
+        h2: "Thử tính cho một toà 10 phòng",
+        doan: [
+          "Giả sử toà có 10 phòng, mỗi phòng 2 người, cả toà dùng 1.500 số một tháng, tức mỗi phòng 150 số. Chủ thu 4.000đ một số thì người thuê trả tổng cộng 6 triệu đồng. Hoá đơn điện lực gửi chủ nhà thì tuỳ cách khai báo:",
+        ],
+        hinh: {
+          src: "/tin-tuc/tien-dien-phong-tro/tien-150-so.svg",
+          alt: "Biểu đồ tiền điện một tháng cho 150 số: 600.000đ nếu thu 4.000đ một số, 570.000đ nếu thu 3.800đ, khoảng 354.200đ theo hoá đơn khai đủ người, 343.350đ theo giá bậc 2",
+          rong: 400,
+          cao: 330,
+          chuThich: "Một phòng dùng 150 số trả bao nhiêu theo từng cách tính, ví dụ toà 10 phòng ở trên.",
+        },
+        bang: {
+          cot: ["Cách khai báo", "Hoá đơn chưa VAT", "Bình quân mỗi số"],
+          dong: [
+            ["Khai đủ 20 người (định mức 5 hộ)", "3.542.000đ", "Khoảng 2.360đ"],
+            ["Thuê dưới 12 tháng, cả toà tính giá bậc 2", "3.433.500đ", "2.289đ"],
+            ["Không khai báo, cả toà tính như 1 hộ", "5.109.800đ", "Khoảng 3.400đ"],
+          ],
+          chuThich: "Ví dụ minh hoạ, tính theo biểu giá 5 bậc từ 1/11/2026.",
+        },
+        doanSau: [
+          "Cộng thuế VAT (tối đa 10%), hoá đơn ở hai cách tính đầu khoảng 3,7 đến 3,9 triệu đồng. Con số đó thấp hơn 6 triệu chủ nhà thu khoảng 2 triệu mỗi tháng.",
+          "Ngay cả khi chủ nhà không khai báo gì và cả toà bị tính như một hộ dùng 1.500 số, bình quân sau thuế cũng chỉ khoảng 3.700đ một số, vẫn dưới mức 4.000đ.",
+          "Có một trường hợp khác: toà mua điện theo giá kinh doanh, ví dụ căn hộ dịch vụ đăng ký kinh doanh. Điều khoản phạt ở trên chỉ nói tới trường hợp mua điện theo giá bán lẻ sinh hoạt, nên hãy hỏi chủ nhà hoá đơn ghi loại giá nào.",
+        ],
+      },
+      {
+        h2: "Phòng trên Radar đang ghi giá điện bao nhiêu",
+        doan: [
+          "Trong 12.390 phòng cho thuê trên Radar ngày 10/12/2026, phần lớn là studio và phòng trong toà nhà có quản lý, gần như tất cả tính điện theo số. Chỉ khoảng 1% ghi tính theo giá nhà nước.",
+        ],
+        bang: {
+          cot: ["Giá điện mỗi kWh", "Số phòng", "Tỷ lệ"],
+          dong: [
+            ["4.000đ", "7.316", "59%"],
+            ["3.800đ", "2.729", "22%"],
+            ["3.500đ", "1.101", "9%"],
+            ["3.900đ", "334", "3%"],
+            ["3.700đ", "257", "2%"],
+            ["Mức khác (4.200đ, 4.500đ, giá nhà nước...)", "653", "5%"],
+          ],
+        },
+        doanSau: [
+          "95% số phòng ghi từ 3.500đ một số trở lên. Chủ nhà có thu sai hay không còn tuỳ hoá đơn của từng toà, giá trên tin chưa nói hết được. Nhưng so với ví dụ ở trên thì khoảng cách khá xa, đủ để bạn hỏi kỹ trước khi cọc. Trên Radar, giá điện của từng phòng nằm trong phần chi phí của tin, xem được trước khi đi xem phòng.",
+        ],
+        lienKet: [
+          bai("tien-dien-nuoc-phong-tro-tinh-the-nao", "Tiền điện, nước, dịch vụ phòng trọ TP.HCM"),
+          khuThue("Quận Bình Thạnh", "Phòng cho thuê Bình Thạnh"),
+        ],
+      },
+      {
+        h2: "Bị thu cao thì làm gì",
+        ds: [
+          "Trước khi ký: hỏi giá điện, đồng hồ riêng hay chung, toà đang khai báo bao nhiêu người với điện lực. Ghi giá điện vào hợp đồng.",
+          "Làm đăng ký tạm trú. Có tạm trú thì chủ nhà mới khai báo bạn với điện lực được, và bạn mới tự ký hợp đồng điện được khi thuê từ 12 tháng.",
+          "Đang ở mà thấy giá cao: xin xem hoá đơn điện hằng tháng của toà, cộng tiền điện các phòng lại rồi so. Nói chuyện với chủ nhà trước, kèm con số cụ thể.",
+          "Không thoả thuận được: báo UBND phường, xã nơi có nhà trọ, nơi được giao xử lý việc này. Ở TP.HCM có thể báo thêm Tổng công ty Điện lực TP.HCM qua tổng đài 1900 545 454, ứng dụng EVNHCMC hoặc trang evnhcmc.vn.",
+          "Giữ lại hợp đồng, tin nhắn báo tiền điện từng tháng và ảnh đồng hồ điện lúc nhận phòng, lúc trả phòng.",
+        ],
+        lienKet: [
+          bai("nhung-dieu-khoan-bay-trong-hop-dong-thue-phong-tro", "Điều khoản dễ thiệt trong hợp đồng thuê trọ"),
+          bai("checklist-xem-phong-tro", "Đi xem phòng: kiểm tra gì trong 15 phút"),
+        ],
+      },
+    ],
+  },
   // --- 10/12/2026: bài số liệu thuê phòng, đếm từ rổ hàng cho thuê Radar (12.390 phòng). Viết lại theo giọng người,
   // tiêu đề mục không ép thành câu hỏi, nguồn số liệu ghi một lần ở `ghiChu`.
   {
@@ -1466,6 +1594,7 @@ export const BAI_VIET: BaiViet[] = [
           "Ngày nhận phòng, chụp đồng hồ điện, nước có ngày giờ. Ngày trả phòng chụp lần nữa. Hai tấm ảnh này giải quyết gần hết tranh cãi về tiền điện tháng cuối.",
         ],
         lienKet: [
+          bai("tien-dien-phong-tro-4000d-co-dung-luat-khong", "Tiền điện 4.000đ một số có đúng luật"),
           bai("checklist-xem-phong-tro", "Đi xem phòng: kiểm tra gì trong 15 phút"),
           bai("coc-va-thoi-han-hop-dong-thue-phong-tphcm", "Cọc mấy tháng, hợp đồng bao lâu"),
           bai("nhung-dieu-khoan-bay-trong-hop-dong-thue-phong-tro", "Điều khoản dễ mất tiền trong hợp đồng"),
@@ -2217,6 +2346,7 @@ export const TIEU_DE_SEO: Record<string, string> = {
   "chi-phi-an-khi-thue-can-ho-chung-cu": "Chi phí ẩn khi thuê căn hộ chung cư",
   "tieu-chi-chon-phong-tro-an-ninh-tphcm": "Chọn phòng trọ an ninh: kiểm tra gì trước khi cọc",
   "checklist-xem-phong-tro": "Checklist đi xem phòng trọ trong 15 phút",
+  "tien-dien-phong-tro-4000d-co-dung-luat-khong": "Tiền điện phòng trọ 4.000đ một số có đúng luật?",
 };
 
 /** Thẻ <title> của bài: tiêu đề SEO ngắn nếu có, kèm " | Radar" khi còn chỗ trong 60 ký tự. */

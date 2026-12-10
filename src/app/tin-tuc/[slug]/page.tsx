@@ -68,13 +68,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title: tieuDeTrangBai(b),
       description: moTaTrangBai(b),
       url: `${SITE_URL}/tin-tuc/${slug}`,
-      images: [{ url: "/og-default.png", width: 1200, height: 630, alt: b.tieuDe }],
+      images: [{ url: b.anhBia?.png ?? "/og-default.png", width: 1200, height: 630, alt: b.anhBia?.alt ?? b.tieuDe }],
     },
     twitter: {
       card: "summary_large_image",
       title: b.tieuDe,
       description: moTaTrangBai(b),
-      images: ["/og-default.png"],
+      images: [b.anhBia?.png ?? "/og-default.png"],
     },
   };
 }
@@ -113,7 +113,9 @@ function KhungBai({
   readTime,
   children,
   ld,
+  anhBia,
 }: {
+  anhBia?: BaiViet["anhBia"];
   tieuDe: string;
   ngay: string;
   capNhat?: string;
@@ -155,6 +157,14 @@ function KhungBai({
           {readTime && <span>{readTime} đọc</span>}
         </div>
       </header>
+
+      {anhBia && (
+        // ảnh bìa là đồ hoạ số liệu Radar tự vẽ (SVG trong public/), không dùng ảnh kho
+        // chữ trong ảnh 1200px quá nhỏ ở khổ điện thoại, nên chỉ hiện từ sm (640px); ảnh PNG vẫn dùng khi chia sẻ link
+        <figure className="mt-8 hidden sm:block">
+          <img src={anhBia.src} alt={anhBia.alt} width={1200} height={630} className="w-full h-auto rounded border border-[var(--line)]" />
+        </figure>
+      )}
 
       <div className="mt-10 space-y-12 md:space-y-14 text-[var(--ink)]">{children}</div>
     </article>
@@ -360,6 +370,7 @@ function BaiHuongDan({ b }: { b: BaiViet }) {
       moTa={b.moTa}
       categoryName={b.categoryName}
       readTime={b.readTime}
+      anhBia={b.anhBia}
       ld={[ldArticle, ldBreadcrumb, ldFaq]}
     >
       {b.muc.length >= 5 && (
@@ -381,6 +392,12 @@ function BaiHuongDan({ b }: { b: BaiViet }) {
           {m.doan?.map((d, i) => (
             <p key={i} className={DOAN}>{d}</p>
           ))}
+          {m.hinh && (
+            <figure>
+              <img src={m.hinh.src} alt={m.hinh.alt} width={m.hinh.rong} height={m.hinh.cao} loading="lazy" className="w-full max-w-lg h-auto rounded border border-[var(--line)]" />
+              {m.hinh.chuThich && <figcaption className="text-caption text-[var(--ink-faint)] mt-2">{m.hinh.chuThich}</figcaption>}
+            </figure>
+          )}
           {m.bang && (
             <figure className="overflow-x-auto -mx-4 px-4">
               <table className="w-full min-w-[480px] text-body-sm border-collapse">
