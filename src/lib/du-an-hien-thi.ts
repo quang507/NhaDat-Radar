@@ -94,9 +94,10 @@ export type MucTrang = { id: string; label: string };
  * Thanh mục của trang dự án (kiểu Mogi: Hình ảnh | Giới thiệu | Thị trường | Mua bán - Cho thuê): CHỈ mục có nội dung thật,
  * đúng thứ tự trên trang. Dự án "vỏ" (chỉ có tên + ảnh) không bị thanh mục dẫn tới khối trống.
  */
-export function mucTrangDuAn(c: { moTa: boolean; tienIch: boolean; viTri: boolean; ban: boolean; thue: boolean; quanh: boolean; chuDauTu: boolean; hoiDap?: boolean }): MucTrang[] {
+export function mucTrangDuAn(c: { moTa: boolean; tienIch: boolean; viTri: boolean; ban: boolean; thue: boolean; quanh: boolean; chuDauTu: boolean; hoiDap?: boolean; giaQuan?: boolean }): MucTrang[] {
   const ds: [boolean, MucTrang][] = [
     [c.moTa, { id: "gioi-thieu", label: "Giới thiệu" }],
+    [!!c.giaQuan, { id: "gia-quan", label: "Giá căn hộ ở quận" }],
     [c.tienIch, { id: "tien-ich", label: "Tiện ích" }],
     [c.viTri, { id: "vi-tri", label: "Vị trí" }],
     [c.ban, { id: "dang-ban", label: "Đang bán" }],

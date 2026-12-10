@@ -16,15 +16,17 @@ const SLUG_MOI = [
 const bai = (slug: string) => BAI_VIET.find((b) => b.slug === slug)!;
 const chu = (slug: string) => JSON.stringify(bai(slug).muc);
 
-test("4 bài số liệu có mặt, đúng chuyên mục, ghi ngày và có mục nguồn số liệu trỏ sang trang phương pháp", () => {
+test("4 bài số liệu có mặt, đúng chuyên mục, ghi ngày và ghi nguồn số liệu một lần ở ghiChu", () => {
   for (const s of SLUG_MOI) {
     const b = bai(s);
     expect(b, s).toBeTruthy();
     expect(b.category).toBe("mua_ban");
     expect(b.ngay).toBe("2026-12-06");
-    const nguon = b.muc.find((m) => m.h2.startsWith("Số liệu trong bài lấy từ đâu"));
-    expect(nguon?.lienKet?.[0].href, s).toBe("/cach-tinh-so-lieu");
+    expect(b.ghiChu, s).toMatch(/giá chào|Radar/);
+    // 10/12: mục "Số liệu trong bài lấy từ đâu" lặp y hệt ở 4 bài đã bỏ; trang bài tự in link /cach-tinh-so-lieu ở chân bài
+    expect(b.muc.some((m) => m.h2.startsWith("Số liệu trong bài lấy từ đâu")), s).toBe(false);
   }
+  expect(doc("src/app/tin-tuc/[slug]/page.tsx")).toContain('href="/cach-tinh-so-lieu"');
 });
 
 test("câu mở đầu mục đầu tiên trả lời thẳng giá, có số liệu đúng như trang khu vực", () => {

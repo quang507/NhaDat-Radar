@@ -19,6 +19,38 @@ export const SAP_NHAP_TINH: Record<string, string> = {
   "Ba Ria - Vung Tau": "Hồ Chí Minh",
 };
 
+/**
+ * Slug tỉnh cũ (trước sáp nhập 1/7/2025, NQ 202/2025/QH15) và cách viết khác -> slug tỉnh hiện hành.
+ * CHỈ dùng cho URL: trang /nha-dat-ban/<slug> mà slug không có trong cây khu vực thì chuyển về tỉnh mới
+ * thay vì 404 (10/12, Search Console: ben-tre, ha-nam, thanh-pho-ho-chi-minh, buon-ma-thuot báo 404).
+ * Tỉnh cũ còn tin trong cây (vd binh-duong) vẫn có trang riêng, bảng này không đụng tới.
+ */
+export const SLUG_TINH_CU: Record<string, string> = {
+  "thanh-pho-ho-chi-minh": "ho-chi-minh", "tp-ho-chi-minh": "ho-chi-minh", "tphcm": "ho-chi-minh", "ho-chi-minh-city": "ho-chi-minh",
+  "binh-duong": "ho-chi-minh", "ba-ria-vung-tau": "ho-chi-minh",
+  "thanh-pho-ha-noi": "ha-noi", "tp-ha-noi": "ha-noi",
+  "ha-giang": "tuyen-quang", "yen-bai": "lao-cai", "bac-kan": "thai-nguyen",
+  "vinh-phuc": "phu-tho", "hoa-binh": "phu-tho", "bac-giang": "bac-ninh", "thai-binh": "hung-yen",
+  "hai-duong": "hai-phong", "ha-nam": "ninh-binh", "nam-dinh": "ninh-binh",
+  "quang-binh": "quang-tri", "quang-nam": "da-nang", "kon-tum": "quang-ngai", "binh-dinh": "gia-lai",
+  "ninh-thuan": "khanh-hoa", "dak-nong": "lam-dong", "binh-thuan": "lam-dong",
+  "phu-yen": "dak-lak", "buon-ma-thuot": "dak-lak",
+  "binh-phuoc": "dong-nai", "long-an": "tay-ninh",
+  "soc-trang": "can-tho", "hau-giang": "can-tho", "ben-tre": "vinh-long", "tra-vinh": "vinh-long",
+  "tien-giang": "dong-thap", "bac-lieu": "ca-mau", "kien-giang": "an-giang",
+};
+
+/**
+ * Slug không có trong cây khu vực thì thử những slug nào, theo thứ tự:
+ * tỉnh hiện hành của nó (nếu là tỉnh cũ), rồi các tỉnh cũ đã gộp vào nó (nếu là tỉnh mới mà dữ liệu còn ghi tên cũ).
+ */
+export function slugTinhThayThe(slug: string): { moi: string | null; cu: string[] } {
+  return {
+    moi: SLUG_TINH_CU[slug] ?? null,
+    cu: Object.entries(SLUG_TINH_CU).filter(([, moi]) => moi === slug).map(([cu]) => cu),
+  };
+}
+
 /** Tỉnh này đã sáp nhập vào đâu? null nếu chưa sáp nhập. */
 export function tinhMoi(tinh: string | null | undefined): string | null {
   return tinh ? SAP_NHAP_TINH[tinh.trim()] ?? null : null;

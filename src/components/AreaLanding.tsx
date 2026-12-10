@@ -3,7 +3,7 @@
 // MỌI con số đều tính từ listings đang published - không hardcode.
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { createAdminDocCongKhai } from "@/lib/supabase/admin";   // chỉ đọc published trong cache chung -> tránh timeout 3s anon lúc cold burst (23/9, 11/11)
 import { unstable_cache } from "next/cache";
 import { fmtPrice, fmtPpm2, PROP, startOfDayVN, tenKhuVucGon } from "@/lib/format";
@@ -26,6 +26,7 @@ import SanPhongHoCTA from "@/components/SanPhongHoCTA";
 import ThanhLienHeKhuVuc from "@/components/ThanhLienHeKhuVuc";
 import { cauTraLoiGia } from "@/lib/tom-tat-gia";
 import { baiLienQuanKhuVuc } from "@/lib/bai-khu-vuc";
+import { slugTinhThayThe } from "@/lib/sap-nhap";
 
 type Deal = "ban" | "cho_thue";
 const SITE = SITE_URL;
@@ -337,6 +338,15 @@ export default async function AreaLanding({
     // Tỉnh còn thì về trang tỉnh; tỉnh cũng không có mới 404. Chuyển hướng TẠM (307): nguồn tin đổi theo từng lượt crawl.
     const tinh = districtSlug ? await resolveArea(provinceSlug) : null;
     if (tinh) redirect(trangChaConTin(deal, tinh.area, null));
+    // 10/12 (Search Console): slug tỉnh cũ trước sáp nhập 2025 / cách viết khác báo 404 -> về tỉnh hiện hành.
+    // Tỉnh cũ -> tỉnh mới là cố định nên 308; tỉnh mới mà dữ liệu còn ghi tên cũ thì 307 (đổi theo lượt crawl).
+    const { moi, cu } = slugTinhThayThe(provinceSlug);
+    const tinhMoi = moi ? await resolveArea(moi) : null;
+    if (tinhMoi) permanentRedirect(areaPath(deal, tinhMoi.area.province));
+    for (const s of cu) {
+      const t = await resolveArea(s);
+      if (t && areaCount(t.area, deal) > 0) redirect(areaPath(deal, t.area.province));
+    }
     notFound();
   }
   const { province, district, area } = r;

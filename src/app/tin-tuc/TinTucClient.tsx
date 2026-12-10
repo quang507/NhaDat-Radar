@@ -2,18 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import SafeImg from "@/components/SafeImg";
 import { type BaiViet, type ArticleCategory, CATEGORIES } from "@/lib/bai-viet";
 import { tenKhuVucGon } from "@/lib/format";
-import { Calendar, Clock, ArrowRight, TrendingUp, Sparkles, Newspaper, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
-const CAT_COLORS: Record<ArticleCategory, { bg: string; text: string; border: string }> = {
-  phap_ly: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
-  mua_ban: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  tai_chinh: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  thue_nha: { bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
-};
+const ngayVN = (d: string) => new Date(d).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
+// 10/12/2026: bỏ nhãn viên thuốc (rounded-full) nhiều màu, kính mờ trên ảnh, bo 16-24px, chữ slate viết cứng.
+// Chuyên mục là dòng chữ nhỏ màu brand phía trên tiêu đề; tab lọc dùng kiểu nút của MucLucTrang.
+// Bỏ ảnh bìa Unsplash: một ảnh nhà hồ bơi dùng lặp cho nhiều bài, có ảnh chân dung người lạ, không phải TP.HCM.
 export default function TinTucClient({
   articles,
   quans,
@@ -35,65 +32,42 @@ export default function TinTucClient({
   const listArticles = filteredArticles.filter((b) => b.slug !== (activeTab === "all" ? heroArticle?.slug : undefined));
 
   return (
-    <div className="space-y-10">
-      {/* Category Tabs */}
-      <div className="cuon-ngang flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => setActiveTab(cat.id)}
-            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === cat.id
-                ? "bg-brand text-white shadow-sm"
-                : "bg-[var(--surface-2)] text-[var(--ink-soft)] hover:bg-slate-200"
-            }`}
-          >
-            {cat.name}
-          </button>
-        ))}
+    <div className="space-y-12">
+      <div className="cuon-ngang flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="Chuyên mục">
+        {CATEGORIES.map((cat) => {
+          const on = activeTab === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setActiveTab(cat.id)}
+              className={`shrink-0 whitespace-nowrap min-h-11 px-3.5 rounded text-body-sm font-semibold border transition-colors cursor-pointer ${
+                on ? "bg-brand/10 text-brand border-brand/40" : "bg-[var(--surface-2)] text-[var(--ink-soft)] border-[var(--line)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {cat.name}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Hero Featured Article (Chỉ hiện khi ở tab Tất cả) */}
       {activeTab === "all" && heroArticle && (
-        <section className="group card rounded-3xl overflow-hidden border border-[var(--line)] bg-[var(--surface)] hover:shadow-xl transition-all duration-300">
-          <Link href={`/tin-tuc/${heroArticle.slug}`} className="grid md:grid-cols-12 gap-0">
-            <div className="md:col-span-7 relative aspect-[16/10] md:aspect-auto overflow-hidden bg-[var(--surface-2)]">
-              <SafeImg
-                src={heroArticle.coverImage}
-                alt={heroArticle.tieuDe}
-                fallbackLabel={heroArticle.categoryName}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-              />
-              <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-brand text-white shadow-md">
-                <Sparkles className="w-3.5 h-3.5" />
-                Tiêu điểm
-              </span>
-            </div>
-            <div className="md:col-span-5 p-6 md:p-8 flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${CAT_COLORS[heroArticle.category].bg} ${CAT_COLORS[heroArticle.category].text}`}>
-                    {heroArticle.categoryName}
-                  </span>
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" /> {heroArticle.readTime}
-                  </span>
-                </div>
-                <h2 className="text-xl md:text-2xl font-bold text-[var(--ink)] group-hover:text-brand transition-colors line-clamp-3 leading-snug">
-                  {heroArticle.tieuDe}
-                </h2>
-                <p className="text-sm text-[var(--ink-soft)] line-clamp-3 leading-relaxed">
-                  {heroArticle.moTa}
-                </p>
-              </div>
-
-              <div className="pt-6 mt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-xs text-slate-400 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5" /> {heroArticle.ngay}
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand group-hover:translate-x-1 transition-transform">
-                  Đọc tiếp <ArrowRight className="w-4 h-4" />
+        <section>
+          <Link href={`/tin-tuc/${heroArticle.slug}`} className="group card block p-5 sm:p-6 md:p-10 border-l-4 border-l-brand">
+            <div className="max-w-3xl space-y-4">
+              <div className="text-overline uppercase text-brand">{heroArticle.categoryName}</div>
+              <h2 className="prata text-h3 sm:text-h2 md:text-display-3 text-[var(--ink)] group-hover:text-brand transition-colors">
+                {heroArticle.tieuDe}
+              </h2>
+              <p className="text-body-lg text-[var(--ink-soft)] leading-[1.75]">
+                {heroArticle.moTa}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-caption text-[var(--ink-faint)]">
+                <span>{ngayVN(heroArticle.ngay)} · {heroArticle.readTime} đọc</span>
+                <span className="inline-flex items-center gap-1 text-body-sm font-semibold text-brand">
+                  Đọc bài <ArrowRight className="w-4 h-4" />
                 </span>
               </div>
             </div>
@@ -101,97 +75,56 @@ export default function TinTucClient({
         </section>
       )}
 
-      {/* Main Grid of Articles */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg md:text-xl font-bold text-[var(--ink)] flex items-center gap-2">
-            <Newspaper className="w-5 h-5 text-brand" />
-            <span>{activeTab === "all" ? "Bài viết mới nhất" : CATEGORIES.find((c) => c.id === activeTab)?.name}</span>
+      <section className="space-y-5">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-h3 text-[var(--ink)]">
+            {activeTab === "all" ? "Bài mới" : CATEGORIES.find((c) => c.id === activeTab)?.name}
           </h2>
-          <span className="text-xs text-slate-500">{filteredArticles.length} bài viết</span>
+          <span className="text-caption text-[var(--ink-faint)]">{filteredArticles.length} bài</span>
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {listArticles.map((b) => {
-            const catStyle = CAT_COLORS[b.category];
-            return (
-              <Link
-                key={b.slug}
-                href={`/tin-tuc/${b.slug}`}
-                className="group card rounded-2xl overflow-hidden border border-[var(--line)] bg-[var(--surface)] hover:border-slate-300 hover:shadow-lg transition-all duration-300 flex flex-col"
-              >
-                <div className="aspect-[16/10] relative overflow-hidden bg-[var(--surface-2)]">
-                  <SafeImg
-                    src={b.coverImage}
-                    alt={b.tieuDe}
-                    fallbackLabel={b.categoryName}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <span className={`absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[0.7rem] font-bold shadow-sm backdrop-blur-md ${catStyle.bg} ${catStyle.text} border ${catStyle.border}`}>
-                    {b.categoryName}
-                  </span>
-                </div>
-
-                <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                  <div>
-                    <div className="flex items-center gap-2 text-xs text-slate-400 mb-1.5">
-                      <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {b.readTime}</span>
-                      <span>·</span>
-                      <span className="flex items-center gap-1"><Calendar className="w-3 h-3" /> {b.ngay}</span>
-                    </div>
-                    <h3 className="font-bold text-[var(--ink)] group-hover:text-brand transition-colors line-clamp-2 leading-snug text-base">
-                      {b.tieuDe}
-                    </h3>
-                    <p className="text-xs text-slate-500 line-clamp-2 mt-2 leading-relaxed">
-                      {b.moTa}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-brand">
-                    <span>Xem chi tiết</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Báo cáo giá thuê theo quận */}
-      <section className="pt-6 border-t border-[var(--line)] space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg md:text-xl font-bold text-[var(--ink)] flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-emerald-600" />
-              <span>Báo cáo giá thuê phòng trọ TP.HCM tháng {thang}/{nam}</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Thống kê trung vị từ kho dữ liệu phòng thật trên NhaDat Radar, cập nhật tự động mỗi ngày
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {quans.map((q) => (
-            <Link
-              key={q.slug}
-              href={`/tin-tuc/gia-thue-phong-tro-${q.slug}`}
-              className="card rounded-xl px-3.5 py-3 border border-[var(--line)] bg-[var(--surface)] hover:border-brand hover:shadow-sm transition-all flex items-center justify-between gap-2"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                <span className="text-sm font-semibold text-slate-800 truncate">
-                  {tenKhuVucGon(q.quan)}
-                </span>
+          {listArticles.map((b) => (
+            <Link key={b.slug} href={`/tin-tuc/${b.slug}`} className="group card p-5 flex flex-col gap-2.5">
+              <div className="text-overline uppercase text-brand">{b.categoryName}</div>
+              <h3 className="text-h4 text-[var(--ink)] group-hover:text-brand transition-colors line-clamp-3">
+                {b.tieuDe}
+              </h3>
+              <p className="text-body-sm text-[var(--ink-soft)] line-clamp-3 leading-[1.65]">
+                {b.moTa}
+              </p>
+              <div className="mt-auto pt-3 text-caption text-[var(--ink-faint)]">
+                {ngayVN(b.ngay)} · {b.readTime} đọc
               </div>
-              <span className="text-xs font-medium text-slate-400 tabular-nums shrink-0">
-                {q.n.toLocaleString("vi-VN")} phòng
-              </span>
             </Link>
           ))}
         </div>
       </section>
+
+      {quans.length > 0 && (
+        <section className="pt-8 border-t border-[var(--line)] space-y-5">
+          <div>
+            <h2 className="text-h3 text-[var(--ink)]">Giá thuê phòng trọ TP.HCM tháng {thang}/{nam}</h2>
+            <p className="text-body-sm text-[var(--ink-soft)] mt-1">
+              Giá giữa (trung vị) theo từng quận, tính lại mỗi ngày từ phòng đang cho thuê trên NhaDat Radar.
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {quans.map((q) => (
+              <Link
+                key={q.slug}
+                href={`/tin-tuc/gia-thue-phong-tro-${q.slug}`}
+                className="card min-h-11 px-3.5 py-2.5 flex items-center justify-between gap-2"
+              >
+                <span className="text-body-sm font-semibold text-[var(--ink)] truncate">{tenKhuVucGon(q.quan)}</span>
+                <span className="text-caption text-[var(--ink-faint)] tabular-nums shrink-0">
+                  {q.n.toLocaleString("vi-VN")} phòng
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

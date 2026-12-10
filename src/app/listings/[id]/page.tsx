@@ -61,7 +61,10 @@ import NutQuayLai from "@/components/NutQuayLai";
 import MobileSectionJumper from "@/components/MobileSectionJumper";
 import SimilarListings from "@/components/SimilarListings";
 import AdSenseBanner from "@/components/AdSenseBanner";
+import GoogleAdSense from "@/components/GoogleAdSense";
 import { layTinTuongTu, type ListingTuongTu } from "@/lib/tuong-tu";
+import { tinWebDuocIndex } from "@/lib/seo-index";
+import { tomTatTinWeb, viecCanKiem } from "@/lib/tin-web";
 import { MapPin, ShieldCheck, Building2, AlertTriangle, HelpCircle, MessageSquare, MessageCircle, ChevronLeft } from "lucide-react";
 
 // ---- DỮ LIỆU CÔNG KHAI CỦA TRANG TIN, CÓ CACHE (28/9) ----------------------------------------------
@@ -308,7 +311,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const phongDaiDien = [...tatCaCungToa].sort(
     (a, b) => (a.price_vnd || 9e15) - (b.price_vnd || 9e15) || String(a.id).localeCompare(String(b.id))
   )[0];
-  const choIndex = !roHang || !phongDaiDien || phongDaiDien.id === data.id;
+  // 10/12 (AdSense từ chối vì nội dung ít giá trị): tin web chép từ Chợ Tốt/batdongsan/guland/mogi, phần lớn không có mô tả,
+  // chỉ cho lập chỉ mục khi có mô tả đủ dài và có ảnh (lib/seo-index tinWebDuocIndex). Tin Radar, tin người dùng đăng không đổi.
+  const laTinWeb = data.source === "crawl" && !docQuyen;
+  const choIndex = laTinWeb
+    ? tinWebDuocIndex({ description: data.description, soAnh: cleanImages(data.images || []).length })
+    : !roHang || !phongDaiDien || phongDaiDien.id === data.id;
   return {
     title,
     description,
@@ -380,6 +388,14 @@ export default async function ListingDetail({
   // RỔ HÀNG RADAR (28/9): hàng mình nắm - không link gốc, không tên đối tác, CTA chỉ về Radar (lib/ro-hang)
   const roHang = laRoHang(x);
   const laCuaMinh = roHang || docQuyen;
+  // 10/12: tin web (cào từ trang khác, không phải tin của Radar) - phần lớn không có mô tả. Dựng tóm tắt và việc cần kiểm
+  // từ dữ liệu của chính tin (lib/tin-web), để trang có nội dung riêng của Radar thay vì chỉ tiêu đề và giá.
+  const laTinWeb = isCrawl && !docQuyen;
+  const moTaNgan = (x.description || "").trim().length < 300;
+  const tomTat = laTinWeb && moTaNgan
+    ? tomTatTinWeb(x, diffPct != null && med ? { n: ppm2s.length, trungVi: med, p25, p75, chenhPct: diffPct } : null)
+    : null;
+  const canKiem = laTinWeb ? viecCanKiem(x.deal, x.kind) : null;
   const coSoDeMo = laCuaMinh || coSdt || !!x.phone_masked;
   const lienHeRadar = docQuyen; // rổ hàng + tin nhóm Zalo/FB: khách hỏi phí qua Radar; tin web thì hỏi người đăng
   // tin nhắn Zalo chép sẵn (2/10) - khách khỏi gõ, Radar biết ngay khách hỏi phòng/tin nào.
@@ -870,6 +886,15 @@ export default async function ListingDetail({
               </div>
             </div>
           )}
+          {tomTat && (
+            <div className="card rounded-lg p-5">
+              <h3 className="font-bold mb-3">Tóm tắt từ dữ liệu Radar</h3>
+              <div className="space-y-2 text-body text-[var(--ink)] leading-[1.7]">
+                {tomTat.map((c) => <p key={c}>{c}</p>)}
+              </div>
+            </div>
+          )}
+          {(x.description || "").trim() ? (
           <div className="card rounded-lg p-5">
             <h3 className="font-bold mb-3">Mô tả</h3>
             {/* 17/8: trước dùng whitespace-pre-line -> tin dài (nhất là bài FB) thành khối chữ liền.
@@ -879,6 +904,7 @@ export default async function ListingDetail({
               <RichText text={cheSoVanBan(roHang ? locMoTaTrungLap(x.description) : x.description, docQuyen)} className="[&_p]:text-[var(--ink)] [&_p]:text-base [&_li]:text-base" />
             </MoTaThuGon>
           </div>
+          ) : null}
           <div id="phan-tich-gia" className="scroll-mt-28" />
           {/* So sánh giá với mặt bằng khu vực (data thật) */}
           {/* 2/10: phòng rổ hàng (hàng mình bán) không tự dán nhãn "Cao hơn mặt bằng ~147%": mẫu so là phòng trọ
@@ -910,6 +936,21 @@ export default async function ListingDetail({
               <b className="text-[var(--ink)]">So sánh giá:</b> chưa đủ dữ liệu - mới có {ppm2s.length} tin {PROP[x.kind].toLowerCase()} {x.deal === "ban" ? "bán" : "cho thuê"} khác tại {x.district} (cần ≥{MIN_COMPS}). Radar không đưa ra kết luận khi mẫu quá nhỏ.
             </div>
           ) : null}
+          {canKiem && (
+            <div className="card rounded-lg p-5 text-sm">
+              <h3 className="font-bold mb-2">{canKiem.tieuDe}</h3>
+              <ul className="list-disc pl-5 space-y-1.5 text-[var(--ink)] leading-[1.6]">
+                {canKiem.ds.map((d) => <li key={d}>{d}</li>)}
+              </ul>
+              <div className="flex flex-wrap gap-2 mt-3">
+                {canKiem.lienKet.map((l) => (
+                  <Link key={l.href} href={l.href} className="min-h-11 px-3.5 inline-flex items-center rounded-md border border-[var(--line)] text-body-sm font-medium hover:border-brand hover:text-brand transition">
+                    {l.nhan} ›
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
           {/* Xu hướng giá khu vực từ price_history (snapshot mỗi sáng) - trước đây bảng có mà chi tiết tin không dùng */}
           {x.province ? <PriceTrend province={x.province} district={x.district} kind={x.kind} deal={x.deal} /> : null}
 
@@ -1233,8 +1274,14 @@ export default async function ListingDetail({
         </section>
       )}
 
-      {/* Vị trí quảng cáo AdSense tài trợ (tự ẩn nếu chưa có client ID / slot) */}
-      <AdSenseBanner />
+      {/* Quảng cáo chỉ ở tin Radar nắm (rổ hàng, tin độc quyền). Tin cào là nội dung chép từ web khác:
+          AdSense từ chối 8/12/2026 vì "Low value content", nên trang đó không tải script, không đặt khung. */}
+      {laCuaMinh && (
+        <>
+          <GoogleAdSense batBuoc />
+          <AdSenseBanner />
+        </>
+      )}
 
       {/* Tin liên quan (chỉ hiện nếu khối Tin tương tự ở trên chưa có dữ liệu) */}
       {(!tinTuongTu || tinTuongTu.length === 0) && related.length > 0 && (

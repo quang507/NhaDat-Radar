@@ -5,15 +5,14 @@ import { BAI_VIET, type BaiViet } from "@/lib/bai-viet";
 import { tenKhuVucGon } from "@/lib/format";
 import { areaPath } from "@/lib/slug";
 import { ldJson, SITE_URL } from "@/lib/ld";
-import { HOTLINE, HOTLINE_ZALO } from "@/lib/hotline";
-import SafeImg from "@/components/SafeImg";
+import { HOTLINE_DISPLAY, HOTLINE_ZALO } from "@/lib/hotline";
 import AdSenseBanner from "@/components/AdSenseBanner";
 import ListingCard from "@/components/ListingCard";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { LISTING_CARD_COLS } from "@/lib/cols";
 import { cheSoTin } from "@/lib/doc-quyen";
 import type { Listing } from "@/lib/types";
-import { Home, ChevronRight, Calendar, Clock, MessageCircle, ShieldCheck, ArrowRight, Share2, BookOpen, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, MessageCircle, ArrowRight } from "lucide-react";
 
 export const revalidate = 43200;
 // 28/10: thiếu hàm này thì route là ƒ Dynamic, `revalidate` vô tác dụng (Vercel trả no-store). [] = dựng lần đầu rồi cache ISR.
@@ -21,6 +20,8 @@ export async function generateStaticParams() {
   return [];
 }
 const TIEN_TO = "gia-thue-phong-tro-";
+// Đoạn văn bài viết: 18px, dòng 1.8 (chữ Việt nhiều dấu chồng cần thoáng hơn 1.6 của token body-lg)
+const DOAN = "text-body-lg leading-[1.8] text-[var(--ink)]";
 
 async function timQuan(slug: string) {
   if (!slug.startsWith(TIEN_TO)) return null;
@@ -67,13 +68,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title: `${b.tieuDe} | NhaDat Radar`,
       description: b.moTa,
       url: `${SITE_URL}/tin-tuc/${slug}`,
-      images: [{ url: b.coverImage || "/og-default.png", width: 1200, height: 630, alt: b.tieuDe }],
+      images: [{ url: "/og-default.png", width: 1200, height: 630, alt: b.tieuDe }],
     },
     twitter: {
       card: "summary_large_image",
       title: b.tieuDe,
       description: b.moTa,
-      images: [b.coverImage || "/og-default.png"],
+      images: ["/og-default.png"],
     },
   };
 }
@@ -100,111 +101,62 @@ export default async function BaiPage({ params }: { params: Promise<{ slug: stri
   }
   const b = BAI_VIET.find((x) => x.slug === slug);
   if (!b) notFound();
-  const lienQuan = BAI_VIET.filter((x) => x.slug !== slug).slice(0, 3);
-  return <BaiHuongDan b={b} lienQuan={lienQuan} />;
+  return <BaiHuongDan b={b} />;
 }
 
 function KhungBai({
   tieuDe,
   ngay,
+  capNhat,
   moTa,
   categoryName,
   readTime,
-  coverImage,
   children,
   ld,
 }: {
   tieuDe: string;
   ngay: string;
+  capNhat?: string;
   moTa: string;
   categoryName?: string;
   readTime?: string;
-  coverImage?: string;
   children: React.ReactNode;
   ld: unknown | unknown[];
 }) {
   const ldArr = Array.isArray(ld) ? ld : [ld];
+  const ngayVN = (d: string) => new Date(d).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  // 10/12/2026: bỏ ảnh kho (nhà Âu có hồ bơi, không phải TP.HCM), nhãn tự xác nhận và câu tự khen ở khung tác giả,
+  // khung mô tả tô màu, bo góc 16-24px. Bài đọc như một trang báo: tiêu đề, đoạn mở, nội dung, ghi chú nguồn.
   return (
-    <article className="max-w-4xl mx-auto px-4 py-6 md:py-8 space-y-6">
+    <article className="max-w-3xl mx-auto px-4 py-6 md:py-10">
       {ldArr.filter(Boolean).map((item, idx) => (
         <script key={idx} type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(item) }} />
       ))}
 
-      {/* Breadcrumb */}
-      <nav className="flex items-center gap-1.5 text-xs text-slate-500" aria-label="Breadcrumb">
-        <Link href="/" className="hover:text-brand flex items-center gap-1">
-          <Home className="w-3.5 h-3.5" />
-          <span>Trang chủ</span>
-        </Link>
-        <ChevronRight className="w-3 h-3 text-slate-400" />
-        <Link href="/tin-tuc" className="hover:text-brand">Tin tức &amp; Cẩm nang</Link>
-        <ChevronRight className="w-3 h-3 text-slate-400" />
-        <span className="text-slate-800 font-medium truncate max-w-[200px] sm:max-w-none">{tieuDe}</span>
+      <nav className="flex items-center gap-1.5 text-caption text-[var(--ink-faint)]" aria-label="Breadcrumb">
+        <Link href="/" className="hover:text-brand">Trang chủ</Link>
+        <ChevronRight className="w-3 h-3" />
+        <Link href="/tin-tuc" className="hover:text-brand">Tin tức</Link>
+        {categoryName && (
+          <>
+            <ChevronRight className="w-3 h-3" />
+            <span>{categoryName}</span>
+          </>
+        )}
       </nav>
 
-      {/* Article Header */}
-      <header className="space-y-4 pt-2">
-        <div className="flex flex-wrap items-center gap-3">
-          {categoryName && (
-            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-              {categoryName}
-            </span>
-          )}
-          <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-brand" /> Ban biên tập NhaDat Radar
-          </span>
-          <span className="text-xs text-slate-400 flex items-center gap-1">
-            <Calendar className="w-3.5 h-3.5" /> {new Date(ngay).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
-          </span>
-          {readTime && (
-            <span className="text-xs text-slate-400 flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" /> {readTime}
-            </span>
-          )}
+      <header className="mt-6 space-y-5">
+        <h1 className="prata text-h1 md:text-display-3 text-[var(--ink)]">{tieuDe}</h1>
+        <p className="text-body-lg text-[var(--ink-soft)] leading-[1.75]">{moTa}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-[var(--ink-faint)] border-b border-[var(--line)] pb-5">
+          <span className="font-semibold text-[var(--ink-soft)]">NhaDat Radar</span>
+          <span>Đăng {ngayVN(ngay)}</span>
+          {capNhat && capNhat !== ngay && <span>Sửa {ngayVN(capNhat)}</span>}
+          {readTime && <span>{readTime} đọc</span>}
         </div>
-
-        <h1 className="prata text-2xl sm:text-3xl md:text-4xl text-[var(--ink)] leading-snug tracking-tight">
-          {tieuDe}
-        </h1>
-
-        <p className="text-base md:text-lg text-[var(--ink-soft)] leading-relaxed font-normal bg-[var(--surface-2)] border-l-4 border-brand p-4 rounded-r-xl">
-          {moTa}
-        </p>
-
-        {coverImage && (
-          <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden shadow-md mt-6 bg-[var(--surface-2)]">
-            <SafeImg
-              src={coverImage}
-              alt={tieuDe}
-              fallbackLabel={categoryName}
-              className="w-full h-full object-cover"
-            />
-          </div>
-        )}
       </header>
 
-      {/* Article Content */}
-      <div className="pt-4 text-slate-800 leading-relaxed text-base space-y-8">
-        {children}
-      </div>
-
-      {/* Khối tác giả & Kiểm định chất lượng nội dung (E-E-A-T AdSense) */}
-      <div className="mt-12 p-4 sm:p-5 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] flex flex-col sm:flex-row items-start sm:items-center gap-4">
-        <div className="w-11 h-11 rounded-lg bg-brand text-white font-black flex items-center justify-center shrink-0 text-sm shadow-xs">
-          RD
-        </div>
-        <div className="space-y-1 text-xs sm:text-sm">
-          <div className="font-bold text-[var(--ink)] flex items-center gap-2">
-            <span>Ban biên tập NhaDat Radar</span>
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-semibold inline-flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3" /> Đã kiểm chứng
-            </span>
-          </div>
-          <p className="text-[var(--ink-soft)] leading-relaxed text-xs">
-            Nội dung được nghiên cứu và tổng hợp độc lập bởi đội ngũ phân tích thị trường bất động sản NhaDat Radar. Số liệu giá thuê và khảo sát pháp lý phản ánh đúng thực tế thị trường TP.HCM tại thời điểm công bố.
-          </p>
-        </div>
-      </div>
+      <div className="mt-10 space-y-12 md:space-y-14 text-[var(--ink)]">{children}</div>
     </article>
   );
 }
@@ -223,7 +175,7 @@ function BaoCaoQuan({
   const { thang, nam } = thangNay();
   const ten = tenKhuVucGon(bc.quan);
   const tieuDe = `Giá thuê phòng trọ ${ten} tháng ${thang}/${nam}`;
-  const moTa = `Tổng hợp từ ${bc.n.toLocaleString("vi-VN")} phòng trọ đang cho thuê tại ${bc.quan} trên NhaDat Radar: phần lớn phòng có giá ${trieu(bc.p25)} - ${trieu(bc.p75)}/tháng, giá giữa (trung vị) là ${trieu(bc.trungVi)}.`;
+  const moTa = `Tổng hợp từ ${bc.n.toLocaleString("vi-VN")} phòng trọ đang cho thuê tại ${bc.quan} trên NhaDat Radar: phần lớn phòng có giá ${trieu(bc.p25)} đến ${trieu(bc.p75)}/tháng, giá giữa (trung vị) là ${trieu(bc.trungVi)}.`;
   const linkPhong = areaPath("cho_thue", TINH_BAO_CAO, bc.quan, "phong_tro");
   const ldArticle = {
     "@context": "https://schema.org", "@type": "Article", headline: tieuDe, description: moTa,
@@ -248,17 +200,17 @@ function BaoCaoQuan({
           ["Giá theo m²", bc.giaM2 ? `${Math.round(bc.giaM2 / 1000).toLocaleString("vi-VN")}k / m²` : "-"],
           ["Tổng phòng", `${bc.n.toLocaleString("vi-VN")} phòng`],
         ].map(([k, v]) => (
-          <div key={k} className="card rounded-2xl p-4 border border-[var(--line)] bg-[var(--surface)] shadow-xs">
-            <div className="text-xs text-slate-500">{k}</div>
-            <div className="font-bold text-brand text-lg sm:text-xl mt-1">{v}</div>
+          <div key={k} className="card p-4">
+            <div className="text-caption text-[var(--ink-faint)]">{k}</div>
+            <div className="text-h4 sm:text-h3 text-brand mt-1">{v}</div>
           </div>
         ))}
       </div>
 
       {bc.xuHuong && (
-        <section className="space-y-2">
-          <h2 className="font-bold text-xl text-[var(--ink)]">Biến động giá thuê 30 ngày qua</h2>
-          <p className="text-slate-700">
+        <section className="space-y-5">
+          <h2 className="text-h3 md:text-h2 text-[var(--ink)]">Biến động giá thuê 30 ngày qua</h2>
+          <p className={DOAN}>
             Giá thuê tính theo m² của phòng trọ {ten}{" "}
             {bc.xuHuong.pct > 0.5 ? "tăng" : bc.xuHuong.pct < -0.5 ? "giảm" : "gần như đi ngang"}{" "}
             khoảng <b className="text-[var(--ink)]">{Math.abs(bc.xuHuong.pct).toLocaleString("vi-VN")}%</b>{" "}
@@ -268,24 +220,18 @@ function BaoCaoQuan({
       )}
 
       {bc.theoDienTich.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-xl text-[var(--ink)]">Mặt bằng giá theo diện tích</h2>
-            <span className="text-xs text-slate-400">Bấm để xem danh sách phòng</span>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-2.5">
+        <section className="space-y-5">
+          <h2 className="text-h3 md:text-h2 text-[var(--ink)]">Mặt bằng giá theo diện tích</h2>
+          <div className="grid sm:grid-cols-2 gap-2">
             {bc.theoDienTich.map((d) => (
               <Link
                 key={d.nhan}
                 href={linkPhong}
-                className="group card rounded-xl p-3 border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] hover:border-brand hover:shadow-xs transition-all flex items-center justify-between"
+                className="group card min-h-11 px-3.5 py-2.5 flex items-center justify-between gap-3"
                 title={`Xem danh sách phòng tại ${ten}`}
               >
-                <span className="font-semibold text-slate-700 text-sm group-hover:text-brand transition-colors flex items-center gap-1.5">
-                  <span>{d.nhan}</span>
-                  <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all text-brand" />
-                </span>
-                <span className="font-bold text-brand text-sm">{trieu(d.trungVi)} <span className="text-xs text-slate-400 font-normal">({d.n} phòng)</span></span>
+                <span className="text-body-sm font-semibold text-[var(--ink)] group-hover:text-brand transition-colors">{d.nhan}</span>
+                <span className="text-body-sm font-semibold text-brand whitespace-nowrap">{trieu(d.trungVi)} <span className="text-caption text-[var(--ink-faint)] font-normal">({d.n} phòng)</span></span>
               </Link>
             ))}
           </div>
@@ -293,24 +239,18 @@ function BaoCaoQuan({
       )}
 
       {bc.theoPhuong.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-xl text-[var(--ink)]">Phường có giá thuê dễ chịu nhất ở {ten}</h2>
-            <span className="text-xs text-slate-400">Bấm phường để xem phòng cụ thể</span>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-2.5">
+        <section className="space-y-5">
+          <h2 className="text-h3 md:text-h2 text-[var(--ink)]">Phường có giá thuê dễ chịu nhất ở {ten}</h2>
+          <div className="grid sm:grid-cols-2 gap-2">
             {bc.theoPhuong.map((p) => (
               <Link
                 key={p.phuong}
                 href={linkPhong}
-                className="group card rounded-xl p-3 border border-[var(--line)] bg-[var(--surface)] hover:border-brand hover:shadow-xs transition-all flex items-center justify-between"
+                className="group card min-h-11 px-3.5 py-2.5 flex items-center justify-between gap-3"
                 title={`Xem ${p.n} phòng cho thuê tại ${p.phuong}`}
               >
-                <span className="font-semibold text-slate-800 text-sm group-hover:text-brand transition-colors flex items-center gap-1.5">
-                  <span>{p.phuong}</span>
-                  <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all text-brand" />
-                </span>
-                <span className="font-bold text-emerald-700 text-sm">{trieu(p.trungVi)} <span className="text-xs text-slate-400 font-normal">({p.n} phòng)</span></span>
+                <span className="text-body-sm font-semibold text-[var(--ink)] group-hover:text-brand transition-colors">{p.phuong}</span>
+                <span className="text-body-sm font-semibold text-brand whitespace-nowrap">{trieu(p.trungVi)} <span className="text-caption text-[var(--ink-faint)] font-normal">({p.n} phòng)</span></span>
               </Link>
             ))}
           </div>
@@ -318,9 +258,9 @@ function BaoCaoQuan({
       )}
 
       {bc.canHo && (
-        <section className="space-y-2">
-          <h2 className="font-bold text-xl text-[var(--ink)]">So với căn hộ dịch vụ / studio</h2>
-          <p className="text-slate-700">
+        <section className="space-y-5">
+          <h2 className="text-h3 md:text-h2 text-[var(--ink)]">So với căn hộ dịch vụ, studio</h2>
+          <p className={DOAN}>
             Căn hộ cho thuê tại {ten} có giá trung vị <b className="text-brand">{trieu(bc.canHo.trungVi)}</b>/tháng ({bc.canHo.n} căn), cao hơn phòng trọ thường nhưng đã có sẵn nội thất, thang máy và dịch vụ quản lý tòa nhà.
           </p>
         </section>
@@ -328,23 +268,11 @@ function BaoCaoQuan({
 
       {/* Top 6 phòng trọ tiêu biểu trong quận */}
       {tinTieuBieu.length > 0 && (
-        <section className="space-y-4 pt-4 border-t border-[var(--line)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-xl text-[var(--ink)] flex items-center gap-2">
-                <SlidersHorizontal className="w-5 h-5 text-brand" />
-                <span>Phòng trọ mới đăng tại {ten}</span>
-              </h2>
-              <p className="text-xs text-[var(--ink-soft)] mt-0.5">
-                Tổng hợp phòng trống thực tế có ảnh &amp; 5 khoản phí minh bạch
-              </p>
-            </div>
-            <Link
-              href={linkPhong}
-              className="text-xs font-semibold text-brand hover:underline inline-flex items-center gap-1"
-            >
-              <span>Xem tất cả {bc.n} phòng</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+        <section className="space-y-5 pt-8 border-t border-[var(--line)]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 className="text-h3 md:text-h2 text-[var(--ink)]">Phòng mới đăng ở {ten}</h2>
+            <Link href={linkPhong} className="text-body-sm font-semibold text-brand hover:underline inline-flex items-center gap-1 min-h-11">
+              Xem cả {bc.n.toLocaleString("vi-VN")} phòng <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -356,40 +284,30 @@ function BaoCaoQuan({
       )}
 
       {/* Call to Action Card */}
-      <section className="card rounded-2xl p-6 border border-emerald-200 bg-emerald-50/50 space-y-4">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-emerald-600" />
-          <h2 className="font-bold text-lg text-[var(--ink)]">Xem {bc.n.toLocaleString("vi-VN")} phòng trọ {ten} đã xác minh còn trống</h2>
-        </div>
-        <p className="text-sm text-[var(--ink-soft)]">
-          Hình ảnh thực tế, mức giá minh bạch, phòng trống đã xác thực trên NhaDat Radar. Hỗ trợ hẹn xem phòng miễn phí và làm việc trực tiếp với chủ nhà.
+      <section className="rounded-md border border-[var(--line)] bg-[var(--surface-2)] p-5 space-y-3">
+        <p className="text-body text-[var(--ink)] font-semibold">Tìm phòng ở {ten}?</p>
+        <p className="text-body-sm text-[var(--ink-soft)] leading-[1.7]">
+          Nhắn Zalo phường, số tiền và số người ở. Bên mình gửi lại phòng còn trống kèm ảnh, ghi đủ tiền điện, nước, dịch vụ, gửi xe.
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
-          <Link href={linkPhong} className="btn btn-primary inline-flex items-center gap-1.5 shadow-sm">
-            <span>Xem phòng trọ {ten}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-          <a
-            href={HOTLINE_ZALO}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn border border-[#0068ff]/30 text-[#0068ff] bg-[var(--surface)] hover:bg-blue-50/50 inline-flex items-center gap-2 font-semibold shadow-xs"
-          >
-            <MessageCircle className="w-4 h-4 text-[#0068ff]" />
-            <span>Nhắn Zalo xem phòng ({HOTLINE})</span>
+          <a href={HOTLINE_ZALO} target="_blank" rel="noopener noreferrer" className="btn btn-primary min-h-11 inline-flex items-center gap-2">
+            <MessageCircle className="w-4 h-4" /> Nhắn Zalo {HOTLINE_DISPLAY}
           </a>
+          <Link href={linkPhong} className="btn min-h-11 border border-[var(--line-strong)] bg-[var(--surface)] inline-flex items-center gap-1.5">
+            Xem phòng trọ {ten} <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </section>
 
       {khac.length > 0 && (
-        <section className="pt-6 border-t border-[var(--line)] space-y-3">
-          <h2 className="font-bold text-lg text-[var(--ink)]">Xem giá thuê phòng trọ các quận lân cận</h2>
-          <div className="flex flex-wrap gap-2">
+        <section className="pt-8 border-t border-[var(--line)] space-y-4">
+          <h2 className="text-h4 text-[var(--ink)]">Giá thuê ở quận khác</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {khac.map((k) => (
               <Link
                 key={k.slug}
                 href={`/tin-tuc/gia-thue-phong-tro-${k.slug}`}
-                className="text-xs px-3 py-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:border-brand hover:text-brand font-medium transition-colors"
+                className="card min-h-11 px-3.5 py-2.5 flex items-center text-body-sm font-medium text-[var(--ink)] hover:text-brand"
               >
                 {tenKhuVucGon(k.quan)}
               </Link>
@@ -401,10 +319,16 @@ function BaoCaoQuan({
   );
 }
 
-function BaiHuongDan({ b, lienQuan }: { b: BaiViet; lienQuan?: BaiViet[] }) {
+/** Bài cùng chuyên mục trước, mới nhất trước; thiếu thì lấy bài mới nhất chuyên mục khác */
+function baiLienQuan(b: BaiViet): BaiViet[] {
+  const khac = BAI_VIET.filter((x) => x.slug !== b.slug).sort((x, y) => y.ngay.localeCompare(x.ngay));
+  return [...khac.filter((x) => x.category === b.category), ...khac.filter((x) => x.category !== b.category)].slice(0, 4);
+}
+
+function BaiHuongDan({ b }: { b: BaiViet }) {
   const ldArticle = {
     "@context": "https://schema.org", "@type": "Article", headline: b.tieuDe, description: b.moTa,
-    datePublished: b.ngay, dateModified: b.ngay, author: { "@type": "Organization", name: "NhaDat Radar" },
+    datePublished: b.ngay, dateModified: b.capNhat || b.ngay, author: { "@type": "Organization", name: "NhaDat Radar", url: SITE_URL },
     publisher: { "@type": "Organization", name: "NhaDat Radar" }, mainEntityOfPage: `${SITE_URL}/tin-tuc/${b.slug}`,
   };
   const ldBreadcrumb = {
@@ -415,148 +339,136 @@ function BaiHuongDan({ b, lienQuan }: { b: BaiViet; lienQuan?: BaiViet[] }) {
       { "@type": "ListItem", position: 3, name: b.tieuDe, item: `${SITE_URL}/tin-tuc/${b.slug}` },
     ],
   };
-  const ldFaq = {
+  // chỉ mục có tiêu đề là câu hỏi mới vào FAQPage
+  const hoi = b.muc.filter((m) => m.h2.trim().endsWith("?"));
+  const ldFaq = hoi.length >= 2 ? {
     "@context": "https://schema.org", "@type": "FAQPage",
-    mainEntity: b.muc.map((m) => ({
+    mainEntity: hoi.map((m) => ({
       "@type": "Question",
-      name: m.h2.replace(/^\d+\.\s*/, ""),
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: [...(m.doan || []), ...(m.ds ? [m.ds.join(". ")] : [])].join(" "),
-      },
+      name: m.h2,
+      acceptedAnswer: { "@type": "Answer", text: [...(m.doan || []), ...(m.ds ? [m.ds.join(". ")] : []), ...(m.doanSau || [])].join(" ") },
     })),
-  };
+  } : null;
+  const muaBan = b.category === "mua_ban";
+  const lienQuan = baiLienQuan(b);
 
   return (
     <KhungBai
       tieuDe={b.tieuDe}
       ngay={b.ngay}
+      capNhat={b.capNhat}
       moTa={b.moTa}
       categoryName={b.categoryName}
       readTime={b.readTime}
-      coverImage={b.coverImage}
       ld={[ldArticle, ldBreadcrumb, ldFaq]}
     >
-      {/* Table of Contents */}
-      {b.muc.length > 2 && (
-        <div className="card rounded-2xl p-5 border border-[var(--line)] bg-slate-50/80 my-4 space-y-2">
-          <div className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Mục lục bài viết</span>
-          </div>
-          <ol className="list-decimal pl-5 text-sm text-slate-700 space-y-1 font-medium">
+      {b.muc.length >= 5 && (
+        <nav aria-label="Trong bài" className="border-l-2 border-[var(--line-strong)] pl-4 text-body-sm">
+          <div className="text-overline uppercase text-[var(--ink-faint)] mb-2">Trong bài</div>
+          <ol className="space-y-2 leading-[1.6] text-[var(--ink-soft)]">
             {b.muc.map((m, idx) => (
               <li key={idx}>
-                <a href={`#muc-${idx}`} className="hover:text-brand hover:underline">
-                  {m.h2}
-                </a>
+                <a href={`#muc-${idx}`} className="hover:text-brand hover:underline">{m.h2}</a>
               </li>
             ))}
           </ol>
-        </div>
+        </nav>
       )}
 
-      {/* Sections */}
       {b.muc.map((m, idx) => (
-        <section key={m.h2} id={`muc-${idx}`} className="space-y-3 pt-2 scroll-mt-20">
-          <h2 className="font-bold text-xl md:text-2xl text-[var(--ink)] flex items-center gap-2">
-            <span className="w-1.5 h-6 rounded-full bg-brand shrink-0" />
-            <span>{m.h2}</span>
-          </h2>
+        <section key={m.h2} id={`muc-${idx}`} className="space-y-5 scroll-mt-20">
+          <h2 className="text-h3 md:text-h2 text-[var(--ink)]">{m.h2}</h2>
           {m.doan?.map((d, i) => (
-            <p key={i} className="text-slate-700 leading-relaxed text-base">
-              {d}
-            </p>
+            <p key={i} className={DOAN}>{d}</p>
           ))}
+          {m.bang && (
+            <figure className="overflow-x-auto -mx-4 px-4">
+              <table className="w-full min-w-[480px] text-body-sm border-collapse">
+                <thead>
+                  <tr className="border-b-2 border-[var(--line-strong)] text-left">
+                    {m.bang.cot.map((c) => <th key={c} className="py-2.5 pr-4 font-semibold text-[var(--ink-soft)] whitespace-nowrap">{c}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.bang.dong.map((hang, i) => (
+                    <tr key={i} className="border-b border-[var(--line)]">
+                      {hang.map((o, j) => <td key={j} className={`py-3 pr-4 align-top ${j === 0 ? "font-medium text-[var(--ink)] min-w-[7.5rem]" : "text-[var(--ink-soft)] whitespace-nowrap"}`}>{o}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {m.bang.chuThich && <figcaption className="text-caption text-[var(--ink-faint)] mt-2">{m.bang.chuThich}</figcaption>}
+            </figure>
+          )}
           {m.ds && (
-            <ul className="space-y-2 pl-2">
+            <ul className="list-disc pl-6 space-y-3 marker:text-brand">
               {m.ds.map((d, i) => (
-                <li key={i} className="flex items-start gap-2 text-slate-700 text-base leading-relaxed">
-                  <span className="w-2 h-2 rounded-full bg-brand mt-2 shrink-0" />
-                  <span>{d}</span>
-                </li>
+                <li key={i} className={`${DOAN} pl-1`}>{d}</li>
               ))}
             </ul>
           )}
-          {m.lienKet && (
-            <div className="flex flex-wrap gap-2.5 pt-2">
-              {m.lienKet.map((l) => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:border-brand hover:text-brand shadow-xs transition-colors flex items-center gap-1"
-                >
-                  <span>{l.nhan}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
+          {m.doanSau?.map((d, i) => (
+            <p key={i} className={DOAN}>{d}</p>
+          ))}
+          {m.lienKet && m.lienKet.length > 0 && (
+            <p className="text-body-sm text-[var(--ink-soft)]">
+              <span className="text-[var(--ink-faint)]">Xem thêm: </span>
+              {m.lienKet.map((l, i) => (
+                <span key={l.href}>
+                  {i > 0 && <span className="text-[var(--ink-faint)]"> · </span>}
+                  <Link href={l.href} className="text-brand font-medium hover:underline">{l.nhan}</Link>
+                </span>
               ))}
-            </div>
+            </p>
           )}
         </section>
       ))}
 
-      {/* CTA Support Box */}
-      <section className="card rounded-3xl p-6 sm:p-8 border border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-white to-emerald-50/40 shadow-sm space-y-4 my-8">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-emerald-600" />
-          <h3 className="font-bold text-xl text-[var(--ink)]">Đồng hành cùng bạn trên thị trường BĐS</h3>
-        </div>
-        <p className="text-sm text-[var(--ink-soft)] leading-relaxed">
-          NhaDat Radar giúp bạn tìm kiếm, thẩm định giá và xác minh thông tin nhà đất khắp Việt Nam. Chúng tôi cam kết dữ liệu minh bạch, hình ảnh thực tế và hỗ trợ thương lượng trực tiếp chủ nhà.
+      <footer className="space-y-6">
+        <p className="text-body-sm text-[var(--ink-soft)] border-t border-[var(--line)] pt-6 leading-[1.75]">
+          {b.ghiChu ? <>{b.ghiChu} </> : null}
+          Thấy số liệu sai hoặc đã cũ, nhắn Zalo{" "}
+          <a href={HOTLINE_ZALO} target="_blank" rel="noopener noreferrer" className="text-brand font-medium hover:underline">{HOTLINE_DISPLAY}</a>{" "}
+          để bên mình sửa. <Link href="/cach-tinh-so-lieu" className="text-brand font-medium hover:underline">Cách Radar tính số liệu</Link>.
         </p>
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Link href="/nha-dat-cho-thue/ho-chi-minh" className="btn btn-primary inline-flex items-center gap-1.5">
-            <span>Tìm nhà đất ngay</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-          <a
-            href={HOTLINE_ZALO}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn border border-[#0068ff]/30 text-[#0068ff] bg-[var(--surface)] hover:bg-blue-50/50 inline-flex items-center gap-2 font-semibold"
-          >
-            <MessageCircle className="w-4 h-4 text-[#0068ff]" />
-            <span>Tư vấn qua Zalo ({HOTLINE})</span>
-          </a>
-        </div>
-      </section>
 
-      {/* Vị trí quảng cáo AdSense trong bài viết */}
-      <AdSenseBanner />
-
-      {/* Related Articles */}
-      {lienQuan && lienQuan.length > 0 && (
-        <section className="pt-8 border-t border-[var(--line)] space-y-4">
-          <h3 className="font-bold text-xl text-[var(--ink)]">Bài viết liên quan</h3>
-          <div className="grid sm:grid-cols-3 gap-4">
-            {lienQuan.map((item) => (
-              <Link
-                key={item.slug}
-                href={`/tin-tuc/${item.slug}`}
-                className="group card rounded-2xl overflow-hidden border border-[var(--line)] bg-[var(--surface)] hover:border-slate-300 hover:shadow-md transition-all flex flex-col"
-              >
-                <div className="aspect-[16/10] relative overflow-hidden bg-[var(--surface-2)]">
-                  <SafeImg
-                    src={item.coverImage}
-                    alt={item.tieuDe}
-                    fallbackLabel={item.categoryName}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-3.5 flex-1 flex flex-col justify-between">
-                  <h4 className="font-semibold text-sm text-[var(--ink)] group-hover:text-brand transition-colors line-clamp-2 leading-snug">
-                    {item.tieuDe}
-                  </h4>
-                  <div className="text-[0.7rem] text-slate-400 mt-2 flex items-center justify-between">
-                    <span>{item.readTime}</span>
-                    <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform text-brand" />
-                  </div>
-                </div>
-              </Link>
-            ))}
+        <div className="rounded-md border border-[var(--line)] bg-[var(--surface-2)] p-5 space-y-3">
+          <p className="text-body text-[var(--ink)] font-semibold">
+            {muaBan ? "Đang tìm nhà để mua?" : "Đang tìm phòng đúng tầm tiền?"}
+          </p>
+          <p className="text-body-sm text-[var(--ink-soft)] leading-[1.7]">
+            {muaBan
+              ? "Tin bán được xếp theo quận, có khoảng giá phổ biến và giá một m² của từng khu. Cần hỏi một căn cụ thể thì nhắn Zalo kèm mã tin."
+              : "Nhắn Zalo khu vực, số tiền và số người ở. Bên mình gửi lại phòng còn trống kèm ảnh, ghi đủ tiền điện, nước, dịch vụ, gửi xe."}
+          </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <a href={HOTLINE_ZALO} target="_blank" rel="noopener noreferrer" className="btn btn-primary min-h-11 inline-flex items-center gap-2">
+              <MessageCircle className="w-4 h-4" /> Nhắn Zalo {HOTLINE_DISPLAY}
+            </a>
+            <Link href={muaBan ? "/nha-dat-ban/ho-chi-minh" : "/nha-dat-cho-thue/ho-chi-minh"} className="btn min-h-11 border border-[var(--line-strong)] bg-[var(--surface)] inline-flex items-center gap-1.5">
+              {muaBan ? "Xem tin bán TP.HCM" : "Xem phòng cho thuê TP.HCM"} <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-        </section>
-      )}
+        </div>
+
+        <AdSenseBanner />
+
+        {lienQuan.length > 0 && (
+          <section className="border-t border-[var(--line)] pt-6">
+            <h2 className="text-h4 text-[var(--ink)] mb-3">Đọc tiếp</h2>
+            <ul className="divide-y divide-[var(--line)]">
+              {lienQuan.map((item) => (
+                <li key={item.slug}>
+                  <Link href={`/tin-tuc/${item.slug}`} className="group flex items-baseline justify-between gap-4 py-3 min-h-11">
+                    <span className="text-body text-[var(--ink)] group-hover:text-brand">{item.tieuDe}</span>
+                    <span className="text-caption text-[var(--ink-faint)] whitespace-nowrap">{item.readTime}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </footer>
     </KhungBai>
   );
 }

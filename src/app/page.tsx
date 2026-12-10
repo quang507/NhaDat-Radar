@@ -17,7 +17,6 @@ import { buildPlaces } from "@/lib/goi-y-noi";
 import { laTinDocQuyen } from "@/lib/doc-quyen";
 import { tronRoHang, laRoHang } from "@/lib/ro-hang";
 import { BAI_VIET } from "@/lib/bai-viet";
-import SafeImg from "@/components/SafeImg";
 import { Sparkles, Calculator, Scale, BarChart3, BellRing, Home as HomeIcon, Building2, LandPlot, Store, ArrowRight, Clock, Calendar, Newspaper, ShieldCheck, Play, MessageCircle, SearchX } from "lucide-react";
 
 // thứ hạng ưu tiên trong lưới kết quả: tin Zalo (0) -> rổ hàng Radar (1) -> tin FB (2) -> nguồn web (3)
@@ -596,40 +595,17 @@ export default async function Home() {
             </div>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {BAI_VIET.slice(0, 4).map((b) => (
-                <Link
-                  key={b.slug}
-                  href={`/tin-tuc/${b.slug}`}
-                  className="group card rounded-lg overflow-hidden transition-all duration-200 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="aspect-[16/10] relative overflow-hidden bg-[var(--surface-2)]">
-                      <SafeImg
-                        src={b.coverImage}
-                        alt={b.tieuDe}
-                        fallbackLabel={b.categoryName}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <span className="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded-sm text-overline font-bold badge-glass-dark shadow-xs">
-                        {b.categoryName}
-                      </span>
-                    </div>
-                    <div className="p-4">
-                      <div className="flex items-center gap-2 text-overline text-[var(--ink-faint)] mb-1.5 font-medium normal-case tracking-normal">
-                        <span className="flex items-center gap-1"><Clock className="w-3 h-3 text-[var(--ink-faint)]" /> {b.readTime}</span>
-                        <span>·</span>
-                        <span>{b.ngay}</span>
-                      </div>
-                      <h3 className="font-bold text-[var(--ink)] group-hover:text-brand transition-colors line-clamp-2 leading-snug text-sm">
-                        {b.tieuDe}
-                      </h3>
-                      <p className="text-xs text-[var(--ink-soft)] line-clamp-2 mt-1.5 leading-relaxed">
-                        {b.moTa}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="p-4 pt-0 flex items-center justify-between text-xs font-semibold text-brand">
-                    <span>Đọc tiếp</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                // 10/12/2026: bỏ ảnh bìa Unsplash lặp lại, giống thẻ ở /tin-tuc
+                <Link key={b.slug} href={`/tin-tuc/${b.slug}`} className="group card p-5 flex flex-col gap-2.5">
+                  <div className="text-overline uppercase text-brand">{b.categoryName}</div>
+                  <h3 className="text-h4 text-[var(--ink)] group-hover:text-brand transition-colors line-clamp-3">
+                    {b.tieuDe}
+                  </h3>
+                  <p className="text-body-sm text-[var(--ink-soft)] line-clamp-3 leading-[1.65]">
+                    {b.moTa}
+                  </p>
+                  <div className="mt-auto pt-3 text-caption text-[var(--ink-faint)]">
+                    {new Date(b.ngay).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} · {b.readTime} đọc
                   </div>
                 </Link>
               ))}

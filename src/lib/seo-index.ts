@@ -34,6 +34,27 @@ export function robotsTheoSoTin(n: number, nguong: number) {
   return n >= nguong ? { index: true, follow: true } : { index: false, follow: true };
 }
 
+/**
+ * Tin web (Chợ Tốt, batdongsan, guland, mogi...) là bản sao của trang gốc. Đo 10/12/2026: 846/1.096 tin web không có
+ * mô tả (batdongsan, mogi 100%), chỉ 155 tin có mô tả từ 300 ký tự và có ảnh. AdSense từ chối 8/12 vì nội dung ít giá trị.
+ * Tin web chỉ cho Google lập chỉ mục khi có mô tả đủ dài và có ảnh. Tin của Radar (rổ hàng, nhóm Zalo/FB) không qua luật này.
+ */
+export const MO_TA_TOI_THIEU_TIN_WEB = 300;
+export function tinWebDuocIndex(x: { description?: string | null; soAnh: number }) {
+  return (x.description || "").trim().length >= MO_TA_TOI_THIEU_TIN_WEB && x.soAnh > 0;
+}
+
+/**
+ * Dự án: mô tả của kho nguồn là đoạn chép (trung vị 177 ký tự) và chỉ 15 tin gắn thẳng vào dự án (10/12/2026).
+ * Trang chỉ được lập chỉ mục khi có dữ liệu của Radar: bài Radar tự viết, đủ tin trong dự án, hoặc mô tả dài kèm
+ * khối giá căn hộ của quận (quận có từ CAN_HO_QUAN_TOI_THIEU tin căn hộ). Metadata và sitemap PHẢI cùng gọi hàm này.
+ */
+export const CAN_HO_QUAN_TOI_THIEU = 10;
+export function duAnDuocIndex(o: { daDang: boolean; moTaRieng: boolean; doDaiMoTa: number; soTin: number; soCanHoQuan: number }) {
+  if (!o.daDang) return false;
+  return o.moTaRieng || o.soTin >= NGUONG.duAn || (o.doDaiMoTa >= 200 && o.soCanHoQuan >= CAN_HO_QUAN_TOI_THIEU);
+}
+
 export const BO_LOC_SEO = {
   "duoi-3-trieu": { nhan: "dưới 3 triệu", priceMax: 3_000_000 },
   "duoi-4-trieu": { nhan: "dưới 4 triệu", priceMax: 4_000_000 },

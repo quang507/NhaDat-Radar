@@ -12,7 +12,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { LISTING_THE_COLS } from "@/lib/cols";
-import { AMEN } from "@/lib/format";
+import { AMEN, fmtPrice, fmtPpm2 } from "@/lib/format";
 import { giaDuAn, hangThongSo, mucTrangDuAn, chuDauTuDuAn, tieuDeDuAn, moTaDuAn, cauHoiDuAn, diaChiDuAn, khoaQuan, type GiaTin } from "@/lib/du-an-hien-thi";
 import { areaPath } from "@/lib/slug";
 import { getAreas } from "@/lib/geo";
@@ -29,7 +29,8 @@ import { docToaDoWkb, khoangCachKm } from "@/lib/du-an";
 import { DU_AN_DA_GOP } from "@/lib/du-an-da-gop";
 import { MO_TA_RIENG } from "@/lib/du-an-mo-ta";
 import { ldJson, SITE_URL } from "@/lib/ld";
-import { NGUONG } from "@/lib/seo-index";
+import { CAN_HO_QUAN_TOI_THIEU, duAnDuocIndex } from "@/lib/seo-index";
+import { canHoTrongQuan, layGiaCanHoQuan, type GiaCanHo } from "@/lib/gia-khu-vuc";
 import { catChu, canonDistrict } from "@/lib/format";
 import { ChevronLeft, Building2, MapPin, ChevronDown, ChevronUp, Check } from "lucide-react";
 
@@ -61,8 +62,14 @@ export async function generateMetadata({
   }
   const p = proj as { id: string; name: string; investor?: string; province?: string; district?: string; address?: string; description?: string; images?: string[]; status?: string; price_min?: number | null; price_max?: number | null; price_per_m2_text?: string | null; handover?: string | null };
   if (MO_TA_RIENG[p.id]) p.description = MO_TA_RIENG[p.id].moTa;   // mô tả Radar tự biên soạn thay mô tả mỏng của nguồn (lib/du-an-mo-ta)
-  // bản trùng đã ẩn (cùng tên + quận với một dự án khác, 17/11) vẫn mở được qua link cũ nhưng không để Google lập chỉ mục
-  const laMong = p.status !== "published" || ((p.description || "").trim().length < 200 && (soTinDuAn ?? 0) < NGUONG.duAn);
+  // bản trùng đã ẩn (cùng tên + quận với một dự án khác, 17/11) vẫn mở được qua link cũ nhưng không để Google lập chỉ mục.
+  // 10/12: mô tả chép từ kho nguồn không đủ, phải có dữ liệu của Radar (lib/seo-index duAnDuocIndex). Cây khu vực lỗi tạm thời
+  // thì coi như quận đủ tin, để trang đang index không bị lật noindex vì một lượt DB chậm.
+  const soCanHoQuan = await getAreas().then((a) => canHoTrongQuan(a.counts, p.province, p.district).tong, () => CAN_HO_QUAN_TOI_THIEU);
+  const laMong = !duAnDuocIndex({
+    daDang: p.status === "published", moTaRieng: !!MO_TA_RIENG[p.id],
+    doDaiMoTa: (p.description || "").trim().length, soTin: soTinDuAn ?? 0, soCanHoQuan,
+  });
   // 2/12 (Search Console): khách gõ tên dự án và "giá <dự án>". Tên dự án đứng đầu title, kèm những thứ trang thật sự có;
   // mô tả ghép từ trường có dữ liệu (bản cũ lặp địa chỉ hai lần và dài 220-240 ký tự nên bị cắt).
   const pSeo = { ...p, investor: chuDauTuDuAn(p.investor, (proj as { specs?: Record<string, unknown> | null }).specs) || null };
@@ -216,6 +223,7 @@ export default async function ProjectDetail({
   // Trang khu vực của quận chứa dự án (tên quận hai kho ghi khác nhau -> so bằng khoaQuan). Lỗi cây khu vực thì bỏ khối link.
   const linkKhuVuc: { nhan: string; href: string }[] = [];
   let hrefQuan: string | null = null;
+  let quanKvDuAn: string | null = null, tenQuanDuAn = "";
   try {
     const cay = p.province ? (await getAreas()).counts[p.province] : null;
     const k = khoaQuan(p.district);
@@ -223,6 +231,7 @@ export default async function ProjectDetail({
     if (cay && quanKv && p.province) {
       const q = cay.districts[quanKv];
       const ten = quanKv.replace(/^(Quận|Huyện|Thị xã|TP\.|Thành phố) (?=\D)/, "");
+      quanKvDuAn = quanKv; tenQuanDuAn = ten;
       if ((q.kinds?.can_ho?.ban ?? 0) > 0) linkKhuVuc.push({ nhan: `Căn hộ bán ${ten}`, href: areaPath("ban", p.province, quanKv, "can_ho") });
       if ((q.kinds?.can_ho?.cho_thue ?? 0) > 0) linkKhuVuc.push({ nhan: `Căn hộ cho thuê ${ten}`, href: areaPath("cho_thue", p.province, quanKv, "can_ho") });
       if (q.ban > 0) linkKhuVuc.push({ nhan: `Nhà đất bán ${ten}`, href: areaPath("ban", p.province, quanKv) });
@@ -230,6 +239,12 @@ export default async function ProjectDetail({
       hrefQuan = q.ban > 0 ? areaPath("ban", p.province, quanKv) : q.cho_thue > 0 ? areaPath("cho_thue", p.province, quanKv) : null;
     }
   } catch { /* cây khu vực lỗi tạm thời: trang dự án vẫn hiện, chỉ thiếu khối link */ }
+  // 10/12: giá căn hộ của quận từ tin đang hiện trên Radar - dữ liệu riêng của Radar, thay cho mô tả chép từ kho nguồn.
+  // Cache theo quận (lib/gia-khu-vuc), lỗi thì ẩn khối.
+  const [giaBan, giaThue]: (GiaCanHo | null)[] = quanKvDuAn && p.province
+    ? await Promise.all((["ban", "cho_thue"] as const).map((d) => layGiaCanHoQuan(d, p.province!, quanKvDuAn!).catch(() => null)))
+    : [null, null];
+  const thangGia = new Date().toLocaleDateString("vi-VN", { month: "numeric", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
   // Dự án khác cùng quận (tên quận trong kho dự án đồng nhất nên so khớp chính xác). 6 dòng, trang ISR 24 giờ.
   const { data: cungQuanRaw } = p.district && p.province
     ? await supabase.from("projects").select("id,name,province,district,images,price_min,price_max")
@@ -241,6 +256,7 @@ export default async function ProjectDetail({
   const muc = mucTrangDuAn({
     moTa: coMoTa, tienIch: !!p.amenities?.length, viTri: !!td, ban: ban.length > 0, thue: thue.length > 0,
     quanh: related && listings.length > 0, chuDauTu: !!cdt, hoiDap: hoiDap.length >= 2,
+    giaQuan: !!(giaBan || giaThue),
   });
   const nutQuanh = td && (
     <>
@@ -342,6 +358,20 @@ export default async function ProjectDetail({
                   </>
                 );
               })()}
+            </section>
+          )}
+
+          {(giaBan || giaThue) && quanKvDuAn && p.province && (
+            <section id="gia-quan" className="card rounded-lg p-5 mt-4 scroll-mt-28">
+              <TieuDeMuc ten={`Giá căn hộ ở ${tenQuanDuAn}`} />
+              <p className="text-body-sm text-[var(--ink-soft)] leading-[1.7] mb-4">
+                Tính từ tin căn hộ đang hiển thị trên Radar ở {quanKvDuAn}, tháng {thangGia}. Đây là giá người đăng chào, không phải giá
+                giao dịch, và tính chung cả quận chứ không riêng {p.name}.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {giaBan && <OGiaQuan nhan="Căn hộ bán" g={giaBan} deal="ban" href={areaPath("ban", p.province, quanKvDuAn, "can_ho")} />}
+                {giaThue && <OGiaQuan nhan="Căn hộ cho thuê" g={giaThue} deal="cho_thue" href={areaPath("cho_thue", p.province, quanKvDuAn, "can_ho")} />}
+              </div>
             </section>
           )}
 
@@ -470,6 +500,18 @@ export default async function ProjectDetail({
           </div>
         </aside>
       </div>
+    </div>
+  );
+}
+
+function OGiaQuan({ nhan, g, deal, href }: { nhan: string; g: GiaCanHo; deal: "ban" | "cho_thue"; href: string }) {
+  return (
+    <div className="rounded-md border border-[var(--line)] bg-[var(--surface-2)] p-4 flex flex-col gap-1">
+      <div className="text-caption text-[var(--ink-soft)]">{nhan} · tính từ {g.n.toLocaleString("vi-VN")} tin gần nhất</div>
+      <div className="text-h4 font-bold text-brand">{fmtPrice(g.trungVi, deal)}</div>
+      <div className="text-body-sm text-[var(--ink-soft)]">giá giữa, phổ biến từ {fmtPrice(g.p25, deal)} đến {fmtPrice(g.p75, deal)}</div>
+      {deal === "ban" && g.giaM2 ? <div className="text-body-sm text-[var(--ink-soft)]">Giá giữa một m²: {fmtPpm2(g.giaM2)}</div> : null}
+      <Link href={href} className="mt-1 min-h-11 inline-flex items-center text-body-sm font-semibold text-brand hover:underline">Xem các tin này ›</Link>
     </div>
   );
 }
