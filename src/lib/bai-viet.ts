@@ -2181,3 +2181,46 @@ export const BAI_VIET: BaiViet[] = [
     ],
   },
 ];
+
+/**
+ * Thẻ <title> ngắn cho bài có tiêu đề dài (10/12, audit SEO). Google hiện khoảng 60 ký tự, tiêu đề cũ 60-91 ký tự
+ * bị cắt ngang. H1 trên trang vẫn dùng `tieuDe` đầy đủ; ở đây từ khoá khách gõ đứng đầu, tối đa 52 ký tự để còn chỗ " | Radar".
+ */
+export const TIEU_DE_SEO: Record<string, string> = {
+  "cach-nhan-biet-tin-dang-nha-dat-ao-moi-gioi-lua-dao": "Cách nhận biết tin nhà đất ảo, môi giới lừa đảo",
+  "nhung-dieu-khoan-bay-trong-hop-dong-thue-phong-tro": "Hợp đồng thuê phòng trọ: điều khoản dễ bị thiệt",
+  "cach-tinh-thue-thu-nhap-ca-nhan-khi-ban-nha-dat": "Thuế TNCN, lệ phí trước bạ khi mua bán nhà đất",
+  "kinh-nghiem-mua-nha-hem-tphcm": "Kinh nghiệm mua nhà hẻm TP.HCM: lộ giới, quy hoạch",
+  "gia-ban-nha-dat-quan-12-thang-12-2026": "Giá nhà đất Quận 12 tháng 12/2026: nhà quanh 6,2 tỷ",
+  "thu-tuc-vay-mua-nha-tra-gop-ngan-hang-2026": "Thủ tục vay mua nhà trả góp ngân hàng 2026",
+  "gia-ban-nha-go-vap-thang-12-2026": "Giá bán nhà Gò Vấp tháng 12/2026: trung vị 8,84 tỷ",
+  "thu-tuc-sang-ten-so-do-cho-tang-thua-ke": "Thủ tục sang tên sổ đỏ khi cho tặng, thừa kế",
+  "co-nen-mua-nha-so-chung-vi-bang-gia-re": "Mua nhà vi bằng, sổ chung: rủi ro pháp lý",
+  "bang-lai-suat-vay-mua-nha-cac-ngan-hang": "Lãi suất vay mua nhà tháng 12/2026 các ngân hàng",
+  "studio-gac-lung-duplex-khac-nhau-the-nao": "Studio, gác lửng, duplex: khác nhau và giá thuê",
+  "coc-va-thoi-han-hop-dong-thue-phong-tphcm": "Thuê phòng TP.HCM: cọc mấy tháng, hợp đồng bao lâu",
+  "quy-trinh-cong-chung-sang-ten-so-hong-a-z": "Quy trình công chứng, sang tên sổ hồng từng bước",
+  "kinh-nghiem-o-ghep-tim-ban-cung-phong-tphcm": "Kinh nghiệm ở ghép TP.HCM: chọn phòng, chia tiền",
+  "checklist-tra-phong-tro-hoan-tien-coc": "Trả phòng trọ lấy lại đủ cọc: checklist 6 bước",
+  "tien-dien-nuoc-phong-tro-tinh-the-nao": "Tiền điện, nước phòng trọ TP.HCM thu bao nhiêu",
+  "gia-can-ho-di-an-binh-duong-thang-12-2026": "Giá nhà đất Dĩ An tháng 12/2026: trung vị 2,5 tỷ",
+  "quy-dinh-pccc-phong-tro-chung-cu-mini-tphcm": "Quy định PCCC phòng trọ, chung cư mini TP.HCM",
+  "so-sanh-gia-ban-nha-quan-7-go-vap-quan-12-thang-12-2026": "Giá nhà Quận 7, Gò Vấp, Quận 12: 6 tỷ mua được gì",
+  "kinh-nghiem-thue-phong-tro-tphcm-tranh-mat-coc": "Kinh nghiệm thuê phòng trọ TP.HCM không mất cọc",
+  "thue-nha-nguyen-can-binh-tan-gia-va-kinh-nghiem": "Thuê nhà nguyên căn Bình Tân: giá và kinh nghiệm",
+  "dang-ky-tam-tru-khi-thue-tro-vneid": "Đăng ký tạm trú trên VNeID khi thuê trọ: 8 bước",
+  "thue-phong-binh-thanh-4-trieu": "Thuê phòng Bình Thạnh 4 triệu được gì",
+  "kiem-tra-phap-ly-quy-hoach-mua-nha-dat": "Kiểm tra pháp lý, quy hoạch trước khi mua nhà đất",
+  "thue-phong-nuoi-thu-cung-tphcm": "Thuê phòng nuôi chó mèo TP.HCM: quận nào dễ tìm",
+  "thue-phong-tro-gan-dai-hoc-tphcm": "Thuê trọ gần trường đại học TP.HCM theo cụm trường",
+  "thue-nha-nguyen-can-quan-4-gia-va-kinh-nghiem": "Thuê nhà nguyên căn Quận 4: giá thực tế, kinh nghiệm",
+  "chi-phi-an-khi-thue-can-ho-chung-cu": "Chi phí ẩn khi thuê căn hộ chung cư",
+  "tieu-chi-chon-phong-tro-an-ninh-tphcm": "Chọn phòng trọ an ninh: kiểm tra gì trước khi cọc",
+  "checklist-xem-phong-tro": "Checklist đi xem phòng trọ trong 15 phút",
+};
+
+/** Thẻ <title> của bài: tiêu đề SEO ngắn nếu có, kèm " | Radar" khi còn chỗ trong 60 ký tự. */
+export function tieuDeTrangBai(b: Pick<BaiViet, "slug" | "tieuDe">): string {
+  const t = TIEU_DE_SEO[b.slug] ?? b.tieuDe;
+  return t.length + 8 <= 60 ? `${t} | Radar` : t;
+}

@@ -102,3 +102,25 @@ test("slug tỉnh cũ: có tỉnh mới để chuyển về, tỉnh mới tra ng
   expect(src).toContain("slugTinhThayThe(provinceSlug)");
   expect(src).toContain("permanentRedirect(areaPath(deal, tinhMoi.area.province))");
 });
+
+test("thẻ title bài viết không quá 60 ký tự, tiêu đề SEO trỏ đúng bài có thật", async () => {
+  const { BAI_VIET, TIEU_DE_SEO, tieuDeTrangBai } = await import("../../src/lib/bai-viet");
+  for (const b of BAI_VIET) expect(tieuDeTrangBai(b).length, b.slug).toBeLessThanOrEqual(60);
+  const slugs = new Set(BAI_VIET.map((b) => b.slug));
+  for (const [slug, t] of Object.entries(TIEU_DE_SEO)) {
+    expect(slugs.has(slug), slug).toBe(true);
+    expect(t).not.toMatch(/[—–]/);
+  }
+});
+
+test("trang khu vực: tiêu đề không khoe số tin nhỏ, trang quận cho thuê mở đầu bằng 'Thuê nhà'", async () => {
+  const { areaTitle, areaH1, SO_TIN_LEN_TIEU_DE } = await import("../../src/lib/tieu-de-khu-vuc");
+  expect(areaTitle("cho_thue", "Hồ Chí Minh", "Quận 4", 1, "nha")).not.toMatch(/1 tin/);
+  expect(areaTitle("ban", "Hồ Chí Minh", "Quận 7", 3, "nha")).not.toMatch(/3 tin/);
+  expect(areaTitle("ban", "Đồng Nai", null, 56, null)).toMatch(/56 tin/);
+  const quan = areaTitle("cho_thue", "Hồ Chí Minh", "Quận Bình Tân", 587, null);
+  expect(quan.startsWith("Thuê nhà ")).toBe(true);
+  expect(quan.length).toBeLessThanOrEqual(65);
+  expect(areaTitle("cho_thue", "Hồ Chí Minh", "Quận 4", SO_TIN_LEN_TIEU_DE - 1, null)).not.toMatch(/\d+ phòng/);
+  expect(areaH1("cho_thue", "Hồ Chí Minh", "Quận 4", 86, null).startsWith("Thuê nhà ")).toBe(true);
+});

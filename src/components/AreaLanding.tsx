@@ -27,6 +27,8 @@ import ThanhLienHeKhuVuc from "@/components/ThanhLienHeKhuVuc";
 import { cauTraLoiGia } from "@/lib/tom-tat-gia";
 import { baiLienQuanKhuVuc } from "@/lib/bai-khu-vuc";
 import { slugTinhThayThe } from "@/lib/sap-nhap";
+import { areaH1, areaTitle, ngayVN, SO_TIN_LEN_TIEU_DE } from "@/lib/tieu-de-khu-vuc";
+export { areaH1, areaTitle, SO_TIN_LEN_TIEU_DE };
 
 type Deal = "ban" | "cho_thue";
 const SITE = SITE_URL;
@@ -63,30 +65,7 @@ export async function resolveArea(provinceSlug: string, districtSlug?: string): 
 // thay vì "Cho thuê Phòng trọ Quận Gò Vấp, Hồ Chí Minh". Tên quận gọn ("Gò Vấp", giữ "Quận 7"), có số phòng thật
 // + ngày cập nhật (Google hay hiện nguyên tiêu đề, số + ngày làm tăng tỉ lệ bấm).
 // 2/11 (audit): tenKhuVucGon chuyển sang @/lib/format - client component (TinTucClient) không kéo file này nữa
-const ngayVN = () => {
-  const [d, m] = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }).split("/");
-  return `${d}/${m}`;
-};
-export function areaH1(deal: Deal, province: string, district: string | null, n: number, kind?: string | null) {
-  // trang quận: chỉ tên quận (khách gõ "phòng trọ gò vấp", không kèm tỉnh); trang tỉnh: tên tỉnh
-  const where = district ? tenKhuVucGon(district) : province;
-  const so = n.toLocaleString("vi-VN");
-  if (deal === "cho_thue" && kind === "phong_tro") return `Phòng trọ ${where} giá rẻ - ${so} phòng trống`;
-  if (deal === "cho_thue" && kind === "can_ho") return `Cho thuê căn hộ dịch vụ, studio ${where} - ${so} căn`;
-  if (deal === "cho_thue" && !kind) return `Cho thuê phòng trọ, căn hộ, nhà ${where} - ${so} tin`;
-  const what = kind ? (PROP[kind] || kind).toLowerCase() : "nhà đất";
-  return `${DEAL_WORD[deal]} ${what} ${where} - ${so} tin`;
-}
-export function areaTitle(deal: Deal, province: string, district: string | null, n: number, kind?: string | null) {
-  const where = district ? tenKhuVucGon(district) : province;
-  if (deal === "cho_thue" && kind === "phong_tro") {
-    return `Phòng Trọ ${where} - Video Thật, Rõ Phí | Radar`;
-  }
-  if (deal === "cho_thue" && kind === "can_ho") {
-    return `Căn Hộ Dịch Vụ ${where} - Video Thật, Rõ Phí | Radar`;
-  }
-  return `${areaH1(deal, province, district, n, kind)}, cập nhật ${ngayVN()} | Radar`;
-}
+// 10/12: areaH1, areaTitle, ngayVN, SO_TIN_LEN_TIEU_DE chuyển sang @/lib/tieu-de-khu-vuc (hàm thuần, test được)
 
 /** Số tin của một khu vực (có thể lọc theo loại BĐS) - dùng cho metadata + sitemap */
 export function areaCount(area: AreaInfo, deal: Deal, district?: string | null, kind?: string | null): number {
@@ -136,9 +115,13 @@ export async function areaMeta(
 
   const n = areaCount(r.area, deal, r.district, kind);
   const so = n.toLocaleString("vi-VN");
-  const description = deal === "cho_thue" && (kind === "phong_tro" || kind === "can_ho" || !kind)
-    ? `${so} ${kind === "can_ho" ? "căn hộ dịch vụ, studio" : "phòng trọ, căn hộ mini"} cho thuê tại ${where}: video quay thật 100%, rõ 5 khoản phí (điện, nước, xe). Phòng trống xác thực, giờ tự do, hẹn xem miễn phí qua Radar.`
-    : `${so} tin ${hanhDong} ${what} tại ${where}: giá phổ biến và trung vị theo m², xu hướng giá, cảnh báo giá lệch, dấu hiệu môi giới/chính chủ và nguồn của từng tin. Cập nhật hằng ngày trên NhaDat Radar.`;
+  // 10/12: mô tả cũ 175-207 ký tự (Google cắt ở ~155) và ghi "video quay thật 100%" cho cả trang có tin cào không video.
+  const noiNgan = r.district ? tenKhuVucGon(r.district) : r.province;
+  const description = deal === "cho_thue" && !kind
+    ? `Thuê nhà ${noiNgan}: ${so} phòng trọ, căn hộ, nhà nguyên căn đang trống. Xem rõ 5 khoản phí, hẹn xem miễn phí qua Zalo Radar.`
+    : deal === "cho_thue" && (kind === "phong_tro" || kind === "can_ho")
+    ? `${so} ${kind === "can_ho" ? "căn hộ dịch vụ, studio" : "phòng trọ"} ${noiNgan} đang trống: giá, 5 khoản phí (điện, nước, xe, dịch vụ), nhiều phòng có video. Hẹn xem miễn phí qua Radar.`
+    : `${so} tin ${hanhDong} ${what} ${noiNgan}, cập nhật hằng ngày: giá theo m², cảnh báo giá lệch và nguồn của từng tin.`;
   const duocIndex = kind ? duocIndexLoai(basePath, n) : n >= (r.district ? NGUONG.quan : NGUONG.tinh);
   // 2/12 (Search Console): mọi trang khu vực dùng chung một câu mô tả dài ~200 ký tự (Google cắt), không có con số nào
   // ngoài số tin. Đưa giá phổ biến + trung vị thật vào mô tả; đọc cùng cache với thân trang nên không thêm truy vấn.
@@ -150,7 +133,8 @@ export async function areaMeta(
       const gia = ds.map((x) => x.price_vnd).filter((v): v is number => !!v && v > 0);
       if (gia.length < 3) return null;
       const m2 = median(ds.map((x) => Number(x.price_per_m2)).filter((v) => v > 0));
-      return `${so} tin ${hanhDong} ${what} tại ${where}. Giá phổ biến ${fmtP(percentile(gia, 25)!, deal)} - ${fmtP(percentile(gia, 75)!, deal)}, trung vị ${fmtP(median(gia)!, deal)}${m2 ? ` (${fmtPpm2(m2)})` : ""}. Có cảnh báo giá lệch và nguồn của từng tin.`;
+      const cau = `${so} tin ${hanhDong} ${what} ${noiNgan}. Giá phổ biến ${fmtP(percentile(gia, 25)!, deal)} - ${fmtP(percentile(gia, 75)!, deal)}, trung vị ${fmtP(median(gia)!, deal)}${m2 ? ` (${fmtPpm2(m2)})` : ""}.`;
+      return cau.length <= 115 ? `${cau} Có cảnh báo giá lệch và nguồn của từng tin.` : cau;
     } catch { return null; }   // lỗi DB tạm thời: dùng câu mô tả cũ
   })();
   if (trang > 1) {
