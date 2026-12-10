@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dsQuanBaoCao, layBaoCao, thangNay, trieu, TINH_BAO_CAO, type BaoCao } from "@/lib/bao-cao-gia";
-import { BAI_VIET, type BaiViet, tieuDeTrangBai } from "@/lib/bai-viet";
+import { BAI_VIET, type BaiViet, tieuDeTrangBai, moTaTrangBai } from "@/lib/bai-viet";
 import { tenKhuVucGon } from "@/lib/format";
 import { areaPath } from "@/lib/slug";
 import { ldJson, SITE_URL } from "@/lib/ld";
@@ -61,19 +61,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!b) return { title: "Không tìm thấy bài viết - NhaDat Radar" };
   return {
     title: tieuDeTrangBai(b),
-    description: b.moTa,
+    description: moTaTrangBai(b),
     alternates: { canonical: `/tin-tuc/${slug}` },
     openGraph: {
       type: "article",
       title: tieuDeTrangBai(b),
-      description: b.moTa,
+      description: moTaTrangBai(b),
       url: `${SITE_URL}/tin-tuc/${slug}`,
       images: [{ url: "/og-default.png", width: 1200, height: 630, alt: b.tieuDe }],
     },
     twitter: {
       card: "summary_large_image",
       title: b.tieuDe,
-      description: b.moTa,
+      description: moTaTrangBai(b),
       images: ["/og-default.png"],
     },
   };

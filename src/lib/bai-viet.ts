@@ -2224,3 +2224,40 @@ export function tieuDeTrangBai(b: Pick<BaiViet, "slug" | "tieuDe">): string {
   const t = TIEU_DE_SEO[b.slug] ?? b.tieuDe;
   return t.length + 8 <= 60 ? `${t} | Radar` : t;
 }
+
+/**
+ * Mô tả meta ngắn (tối đa 155 ký tự, 11/12): `moTa` gốc 156-244 ký tự bị Google cắt ngang. `moTa` vẫn dùng cho thẻ bài
+ * ở /tin-tuc và trang chủ; bản này chỉ vào thẻ description / Open Graph, chỉ dùng lại số liệu đã có trong `moTa`.
+ */
+export const MO_TA_SEO: Record<string, string> = {
+  "thue-phong-binh-thanh-4-trieu": "Bình Thạnh có 83 trên 1.562 phòng dưới 4 triệu, hai phần ba là gác lửng. Từ 5 triệu mới nhiều studio có đồ. Bảng giá và phí theo từng tầm.",
+  "coc-va-thoi-han-hop-dong-thue-phong-tphcm": "67% phòng cho thuê TP.HCM chỉ cọc 1 tháng, phần lớn ký từ 6 tháng, 69% cho ở tối đa 2 người. Những điều nên hỏi và ghi vào hợp đồng.",
+  "thue-phong-nuoi-thu-cung-tphcm": "19% phòng cho thuê trên Radar cho nuôi thú cưng. Quận 7 và khu Thủ Đức nhiều nhất, Quận 1 ít nhất. Giá không cao hơn phòng thường.",
+  "gia-ban-nha-dat-quan-12-thang-12-2026": "Nhà Quận 12 rao phổ biến 4,6 đến 8,29 tỷ, trung vị 6,2 tỷ (89,8 triệu/m²); đất nền 53,5 triệu/m². Ví dụ từng căn và việc cần xem trước khi cọc.",
+  "gia-ban-nha-go-vap-thang-12-2026": "Nhà Gò Vấp rao phổ biến 4,26 đến 12,8 tỷ, trung vị 8,84 tỷ (144,5 triệu/m²) từ 46 tin. Nhà dưới 3 tỷ chỉ rộng 20 đến 40 m². So với Quận 12.",
+  "gia-can-ho-di-an-binh-duong-thang-12-2026": "Tin bán ở Dĩ An phổ biến 2,1 đến 3,6 tỷ, trung vị 2,5 tỷ (46,9 triệu/m²), gần hết là căn hộ. Giá căn 2 phòng ngủ theo dự án, cách đọc chiết khấu.",
+  "so-sanh-gia-ban-nha-quan-7-go-vap-quan-12-thang-12-2026": "Giá một m² nhà đang rao tháng 12/2026: Quận 7 khoảng 150 triệu, Gò Vấp 144,5 triệu, Quận 12 89,8 triệu. 6 tỷ ở Quận 12 được khoảng 67 m².",
+  "thue-nha-nguyen-can-binh-tan-gia-va-kinh-nghiem": "Nhà nguyên căn Bình Tân phổ biến 13,5 đến 25 triệu một tháng cho khoảng 80 m². So với phòng trọ, chọn phường theo nơi làm, lưu ý hợp đồng.",
+  "quy-dinh-pccc-phong-tro-chung-cu-mini-tphcm": "Người thuê tự kiểm tra an toàn PCCC phòng trọ, chung cư mini: lối thoát hiểm thứ hai, thang dây, cửa ngăn khói và những gì cần xem trước khi ký.",
+  "bang-lai-suat-vay-mua-nha-cac-ngan-hang": "Lãi ưu đãi cố định ở Vietcombank, BIDV, VietinBank, Agribank, Techcombank, ACB đầu tháng 12/2026, lãi thả nổi sau đó, tiền trả mỗi tháng khi vay 1,5 tỷ.",
+  "kinh-nghiem-mua-nha-hem-tphcm": "Mua nhà hẻm Sài Gòn: phân biệt hẻm thông, hẻm cụt, hẻm xe hơi quay đầu, bẫy lộ giới quy hoạch và cách thương lượng giá rao.",
+  "quy-trinh-cong-chung-sang-ten-so-hong-a-z": "Giấy tờ cần mang, phí công chứng, thuế 2% và lệ phí trước bạ 0,5%, miễn thuế căn nhà duy nhất từ 1/7/2026, nộp hồ sơ sang tên ở TP.HCM.",
+  "checklist-xem-phong-tro": "Khi đi xem phòng trọ: bật máy lạnh, mở vòi nước, nhìn trần, đếm ổ cắm, hỏi tiền điện nước. Lý do từng mục và lúc nào nên xem phòng khác.",
+  "studio-gac-lung-duplex-khac-nhau-the-nao": "So giá, diện tích, nội thất 6 loại phòng ở TP.HCM từ 12.390 phòng trên Radar. Gác lửng rẻ nhất, giá giữa 4,2 triệu; căn 1 phòng ngủ 7,9 triệu.",
+  "thue-phong-tro-gan-dai-hoc-tphcm": "Tìm trọ quanh Làng Đại học Thủ Đức, IUH, Hutech, Văn Lang, Bách Khoa, UEH, Tôn Đức Thắng: giá giữa từng quận và cách ở ghép cho đỡ tiền.",
+  "tien-dien-nuoc-phong-tro-tinh-the-nao": "Phòng trọ TP.HCM phổ biến điện 4.000đ một số, nước 100.000đ một tháng, phí dịch vụ 150.000 đến 200.000đ. Cách cộng ra tiền thật mỗi tháng.",
+  "chi-phi-an-khi-thue-can-ho-chung-cu": "Phí dịch vụ, điện, nước, gửi xe của 2.487 căn hộ cho thuê trên Radar, khung phí quản lý chung cư TP.HCM từ 25/11/2026, cách tính tiền thật.",
+  "nhung-dieu-khoan-bay-trong-hop-dong-thue-phong-tro": "Tăng giá giữa hợp đồng, báo trước khi trả phòng, trừ cọc, bàn giao đồ: luật nói gì và nên sửa câu chữ hợp đồng thuê trọ thế nào trước khi ký.",
+  "co-nen-mua-nha-so-chung-vi-bang-gia-re": "Vi bằng không thay hợp đồng công chứng, không dùng để sang tên. Nhà sổ chung phải ưu tiên đồng sở hữu. Diện tích tách thửa TP.HCM, việc cần kiểm tra.",
+  "thu-tuc-vay-mua-nha-tra-gop-ngan-hang-2026": "Nhóm nợ CIC hiện hành, cách người làm tự do chứng minh thu nhập, ngân hàng định giá và tính hạn mức, tiền trả mỗi tháng khi vay 1,5 tỷ trong 20 năm.",
+  "cach-nhan-biet-tin-dang-nha-dat-ao-moi-gioi-lua-dao": "So giá rao với mặt bằng khu vực để nhận ra tin mồi, những câu hay dùng để chuyển khách sang hàng khác, việc nên làm trước khi đi xem hay chuyển cọc.",
+  "kinh-nghiem-o-ghep-tim-ban-cung-phong-tphcm": "69% phòng trên Radar cho ở tối đa 2 người, 11% tính nước theo đầu người. Chọn phòng cho nhóm 2 đến 4 người, chia tiền và thoả thuận từ đầu.",
+  "thu-tuc-sang-ten-so-do-cho-tang-thua-ke": "Tặng cho, thừa kế giữa vợ chồng, cha mẹ con, ông bà cháu, anh chị em ruột được miễn thuế TNCN và lệ phí trước bạ. Các bước, thời hạn, nơi nộp ở TP.HCM.",
+  "tieu-chi-chon-phong-tro-an-ninh-tphcm": "Tin nào cũng ghi có an ninh. Khi xem phòng hãy tự kiểm tra cổng, camera, nhà xe, lối thoát hiểm, chỗ sạc xe điện, kèm số liệu 12.390 phòng.",
+  "cach-tinh-thue-thu-nhap-ca-nhan-khi-ban-nha-dat": "Thuế TNCN 2%, lệ phí trước bạ 0,5% và phí công chứng khi mua bán nhà đất: ai trả khoản nào, hồ sơ xin miễn thuế căn nhà duy nhất.",
+};
+
+/** Mô tả meta của bài: bản ngắn nếu có, không thì `moTa` gốc. */
+export function moTaTrangBai(b: Pick<BaiViet, "slug" | "moTa">): string {
+  return MO_TA_SEO[b.slug] ?? b.moTa;
+}

@@ -124,3 +124,15 @@ test("trang khu vực: tiêu đề không khoe số tin nhỏ, trang quận cho 
   expect(areaTitle("cho_thue", "Hồ Chí Minh", "Quận 4", SO_TIN_LEN_TIEU_DE - 1, null)).not.toMatch(/\d+ phòng/);
   expect(areaH1("cho_thue", "Hồ Chí Minh", "Quận 4", 86, null).startsWith("Thuê nhà ")).toBe(true);
 });
+
+test("mô tả meta bài viết không quá 155 ký tự, không gạch dài, trỏ đúng bài", async () => {
+  const { BAI_VIET, MO_TA_SEO, moTaTrangBai } = await import("../../src/lib/bai-viet");
+  for (const b of BAI_VIET) expect(moTaTrangBai(b).length, b.slug).toBeLessThanOrEqual(155);
+  const slugs = new Set(BAI_VIET.map((b) => b.slug));
+  for (const [slug, d] of Object.entries(MO_TA_SEO)) {
+    expect(slugs.has(slug), slug).toBe(true);
+    expect(d).not.toMatch(/[—–]/);
+  }
+  const fs = await import("node:fs");
+  expect(fs.readFileSync("src/app/tin-tuc/[slug]/page.tsx", "utf8")).toContain("description: moTaTrangBai(b)");
+});
