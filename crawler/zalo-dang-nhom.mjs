@@ -17,9 +17,9 @@
 //                  "kind": ["phong_tro", "can_ho"], "gia": [3, 5] } ] }   (kind bỏ trống = phòng trọ + căn hộ;
 //                  gia = khoảng giá triệu/tháng cho nhóm chia theo mức giá, null = không chặn)
 //    Chỉ nhóm "thue" / "ca_hai" có khu_vuc mới được đăng. "ban" và "chua_xep": bot chỉ đọc.
-//    "nha_minh" = nhóm của Radar (12/12/2026): 3 bài/ngày, mỗi bài một cụm khu, 2-4 phòng đã kiểm còn trống
+//    "nha_minh" = nhóm của Radar (12/12/2026): 4 đợt/ngày, mỗi đợt một cụm khu, 3-4 phòng đã kiểm còn trống, mỗi phòng một tin
 //                  (crawler/nhom-rieng.mjs). Không tính vào trần ngày, vẫn theo khoảng cách 15 phút và tạm dừng 24 giờ.
-//                  Đổi giờ đăng: thêm "gio": ["11:30", "17:30", "20:00"] vào nhóm.
+//                  Đổi giờ đăng: thêm "gio": ["11:30", "20:00"] vào nhóm.
 //
 //  Chạy:
 //    node --env-file=.env.local crawler/zalo-dang-nhom.mjs           một lượt (systemd timer gọi)
@@ -35,7 +35,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { baoTelegram } from "./bao-telegram.mjs";
-import { CUM, GIO_DANG, TOI_THIEU, chonCum, chonPhong, khungDenHan, laAnh, soanBai } from "./nhom-rieng.mjs";
+import { CUM, GIO_DANG, TOI_THIEU, chonCum, anhTin, chonPhong, khungDenHan, laAnh, soanTin, TIN_LIEN_HE } from "./nhom-rieng.mjs";
 import { kiemConPhong } from "./zalo-tro-ly.mjs";
 
 const chay = promisify(execFile);
@@ -46,6 +46,7 @@ const TOI_DA_NGAY = Number(process.env.ZALO_DANG_TOI_DA) || 30;
 const CACH_PHUT = Number(process.env.ZALO_DANG_CACH_PHUT) || 15;
 const GIO_DAU = 8.5, GIO_CUOI = 19.5;   // khung rải giờ đăng
 const THU = process.argv.includes("--thu");
+const NGHI_GIUA_TIN = Number(process.env.ZALO_NGHI_GIUA_TIN_MS ?? 6000);   // nhóm của Radar: nghỉ 6-12 giây giữa hai tin
 const HOTLINE = "0387365020";            // = src/lib/hotline.ts
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL && !/localhost|127\.0\.0\.1/.test(process.env.NEXT_PUBLIC_SITE_URL)
   ? process.env.NEXT_PUBLIC_SITE_URL : "https://nhadatradar.com").replace(/\/$/, "");
@@ -91,7 +92,7 @@ const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABA
 if (process.argv.includes("--thu-rieng")) {
   for (const cum of CUM) {
     const phong = await phongChoCum(cum, new Set());
-    console.log(`\n===== ${cum.ten}\n${phong.length >= TOI_THIEU ? soanBai(phong, cum) : `(chỉ có ${phong.length} phòng chắc chắn còn trống, sẽ bỏ bài này)`}`);
+    console.log(`\n===== ${cum.ten}\n${phong.length >= TOI_THIEU ? [...phong.map((x) => `${soanTin(x)}\n[${anhTin(x).length} ảnh]`), TIN_LIEN_HE].join("\n\n") : `(chỉ có ${phong.length} phòng chắc chắn còn trống, sẽ bỏ đợt này)`}`);
   }
   process.exit(0);
 }
@@ -223,7 +224,7 @@ async function taiAnh(ds) {
 }
 
 /** Gửi một bài kèm ảnh. Trả null khi xong, hoặc câu báo lỗi */
-async function guiNhom(id, chu, { dir, tep }) {
+async function guiNhom(id, chu, { dir, tep } = { dir: null, tep: [] }) {
   try {
     const out = tep.length
       ? await cli(["msg", "send-image", "-t", "1", "-m", chu, id, ...tep])
@@ -232,7 +233,7 @@ async function guiNhom(id, chu, { dir, tep }) {
   } catch (e) {
     return e.message.slice(0, 300);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -247,7 +248,7 @@ async function dungDang24h(ten, loi) {
 // ---- nhóm của Radar ------------------------------------------------------------------------------
 async function phongChoCum(cum, daDang) {
   const { data, error } = await sb.from("listings")
-    .select("id,price_vnd,area_m2,address,ward,district,images,specs,status,source_post_id")
+    .select("id,price_vnd,area_m2,address,ward,district,images,specs,amenities,description,status,source_post_id")
     .eq("source", "ro_hang").eq("status", "published").eq("deal", "cho_thue").in("kind", ["phong_tro", "can_ho"]).in("district", cum.quan)
     .order("first_seen_at", { ascending: false }).limit(150);
   if (error) throw new Error(error.message);
@@ -271,24 +272,25 @@ async function dangNhomNha(g, r, khung) {
   // ghi cả khi bỏ bài: khung này không thử lại, lần sau tới lượt cụm khác
   r.xong.push(khung);
   r.bai = [{ cum: cum.ten, luc: bayGio }, ...r.bai].slice(0, 60);
+  ghiJson(FILE_TT, tt);   // trước khi gửi: lượt này bị ngắt giữa chừng thì lượt sau không gửi lại từ đầu
   if (phong.length < TOI_THIEU) {
-    ghiJson(FILE_TT, tt);
-    console.log(`[${bayGio}] ${g.ten}: cụm ${cum.ten} chỉ có ${phong.length} phòng chắc chắn còn trống - bỏ bài ${khung}`);
+    console.log(`[${bayGio}] ${g.ten}: cụm ${cum.ten} chỉ có ${phong.length} phòng chắc chắn còn trống - bỏ đợt ${khung}`);
     return;
   }
-  const loi = await guiNhom(g.id, soanBai(phong, cum), await taiAnh(phong.map((x) => x.images.filter(laAnh).slice(0, 3))));
-  if (loi && loiNhomRoi.test(loi)) {
+  for (const [i, x] of [...phong, null].entries()) {   // null = tin liên hệ cuối đợt
+    if (i) await new Promise((ok) => setTimeout(ok, NGHI_GIUA_TIN * (1 + Math.random())));
+    const loi = x ? await guiNhom(g.id, soanTin(x), await taiAnh(anhTin(x))) : await guiNhom(g.id, TIN_LIEN_HE);
+    if (loi) {
+      process.exitCode = 1;
+      if (!loiNhomRoi.test(loi)) return dungDang24h(g.ten, loi);
+      console.error(`[${bayGio}] LỖI nhóm của Radar "${g.ten}" sau ${i} tin: ${loi}`);
+      return baoTelegram(`⚠️ Không đăng được vào nhóm của Radar "${g.ten}".\nLỗi: ${loi}\nXem nick bot còn quyền trong nhóm không.`);
+    }
+    tt.lanCuoi = new Date().toISOString();
+    if (x) tt.daDang[g.id] = [{ id: x.id, luc: bayGio }, ...(tt.daDang[g.id] || [])].slice(0, 1500);
     ghiJson(FILE_TT, tt);
-    console.error(`[${bayGio}] LỖI nhóm của Radar "${g.ten}": ${loi}`);
-    await baoTelegram(`⚠️ Không đăng được vào nhóm của Radar "${g.ten}".\nLỗi: ${loi}\nXem nick bot còn là trưởng nhóm không.`);
-    process.exitCode = 1;
-    return;
   }
-  if (loi) { await dungDang24h(g.ten, loi); process.exitCode = 1; return; }
-  tt.lanCuoi = new Date().toISOString();
-  tt.daDang[g.id] = [...phong.map((x) => ({ id: x.id, luc: bayGio })), ...(tt.daDang[g.id] || [])].slice(0, 1500);
-  ghiJson(FILE_TT, tt);
-  console.log(`[${bayGio}] ✓ ${g.ten} ← bài ${khung}, cụm ${cum.ten}, ${phong.length} phòng`);
+  console.log(`[${bayGio}] ✓ ${g.ten} ← đợt ${khung}, cụm ${cum.ten}, ${phong.length} phòng`);
 }
 
 if (THU) {

@@ -4,7 +4,7 @@ Dùng tài khoản Zalo **clone** + [zalo-agent-cli](https://github.com/PhucMPha
 1. **Nghe tin trong group BĐS** → AI bóc thành tin đăng → vào DB (chờ duyệt ở `/admin`).
 2. Trợ lý chat 1-1 (`zalo-tro-ly.mjs`, 12/12/2026): tự tra DB và trả lời, việc cần người thì báo Telegram. Chi tiết: `docs/BAN-GIAO-NUC-ZALO.md` mục 3.
 3. **Đăng phòng rổ hàng lên nhóm CHO THUÊ theo khu vực** (`crawler/zalo-dang-nhom.mjs`, 29/10/2026): mỗi nhóm tối đa 1 tin/ngày, giờ rải ngẫu nhiên 08:30-19:30, chỉ phòng đúng khu vực nhóm, không đăng vào nhóm mua bán.
-   **Nhóm riêng của Radar** (`loai: "nha_minh"`, `crawler/nhom-rieng.mjs`, 12/12/2026): 3 bài/ngày quanh 11:30, 17:30, 20:00, mỗi bài một trong 5 cụm khu, 2-4 phòng vừa kiểm là còn trống. Trễ quá 90 phút thì bỏ khung đó. Không tính vào trần 30 tin/ngày. Gửi lỗi vì mất quyền thì báo Telegram.
+   **Nhóm riêng của Radar** (`loai: "nha_minh"`, `crawler/nhom-rieng.mjs`, 12/12/2026): 4 đợt/ngày quanh 09:00, 11:30, 17:30, 20:00, mỗi đợt một trong 5 cụm khu. Một đợt là 3-4 phòng vừa kiểm là còn trống, mỗi phòng một tin chữ kèm 2 ảnh, rồi một tin liên hệ. Trễ quá 90 phút thì bỏ khung đó. Tên nhóm Zalo không được có chữ "phòng". Không tính vào trần 30 tin/ngày. Gửi lỗi vì mất quyền thì báo Telegram.
 
 Từ 28/10/2026 bot chạy 24/7 trên NUC công ty: xem [`deploy/nuc/README.md`](../deploy/nuc/README.md).
 

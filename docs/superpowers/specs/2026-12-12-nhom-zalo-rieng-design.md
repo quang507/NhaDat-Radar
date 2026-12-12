@@ -2,6 +2,10 @@
 
 Trạng thái: anh Quang duyệt 12/12. Phần soạn và đăng bài đã viết xong, chưa tạo nhóm.
 
+**Đổi ngày 13/12 (anh Quang, sau khi xem bài thử), thay cho các chỗ khác bên dưới:** nhóm tên "Căn Hộ,Trọ Cho Thuê Sài Gòn"
+(Zalo từ chối tên có chữ "phòng"), nick Radar là trưởng nhóm. Mỗi phòng một tin riêng kèm 2 ảnh, mô tả dài hơn; hết 3-4 phòng
+thì một tin liên hệ. 4 đợt/ngày: 09:00, 11:30, 17:30, 20:00.
+
 ## Vì sao
 Radar đang đăng nhờ 25 nhóm của người khác, mỗi nhóm 1 tin/ngày, chủ nhóm mời ra lúc nào cũng được. Anh Quang muốn
 có nhóm của mình để tự đăng. Đã chốt trong phiên 12/12: nhóm dành cho **khách thuê**, **một nhóm chung TP.HCM**.

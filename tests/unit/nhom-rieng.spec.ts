@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { CUM, chonCum, khungDenHan, tenDuong, tenQuan, dacDiem, chonPhong, soanBai } from "../../crawler/nhom-rieng.mjs";
+import { CUM, chonCum, khungDenHan, tenDuong, tenQuan, moTaPhong, chonPhong, soanTin, anhTin, TIN_LIEN_HE } from "../../crawler/nhom-rieng.mjs";
 
-// Nhóm Zalo riêng của Radar (12/12/2026): 3 bài/ngày, mỗi bài một cụm khu, 2-4 phòng còn trống.
+// Nhóm Zalo riêng của Radar (12/12/2026): 4 đợt/ngày, mỗi đợt một cụm khu, 3-4 phòng còn trống, mỗi phòng một tin.
 
 let dem = 0;
 const phong = (o: Record<string, unknown> = {}): any => {
@@ -23,7 +23,8 @@ test("chọn cụm: cụm chưa đăng trước, rồi tới cụm đăng lâu n
 });
 
 test("khung giờ: đúng giờ mới đăng, trễ quá 90 phút thì bỏ, không đăng dồn", () => {
-  expect(khungDenHan("11:29", [])).toBeNull();
+  expect(khungDenHan("08:59", [])).toBeNull();
+  expect(khungDenHan("11:29", ["09:00"])).toBeNull();
   expect(khungDenHan("11:30", [])).toBe("11:30");
   expect(khungDenHan("12:59", [])).toBe("11:30");
   expect(khungDenHan("13:01", [])).toBeNull();
@@ -45,11 +46,22 @@ test("tên đường: không có số nhà, số hẻm", () => {
   expect(["Quận 7", "Quận Bình Thạnh", "Huyện Nhà Bè", "TP. Thủ Đức"].map(tenQuan)).toEqual(["Quận 7", "Bình Thạnh", "Nhà Bè", "Thủ Đức"]);
 });
 
-test("đặc điểm: tối đa 2 ý, thiếu dữ liệu thì bỏ trống", () => {
-  expect(dacDiem({ "Nội thất": "Nội thất Full", "Thú cưng": "Được nuôi mèo", "Giờ giấc": "Tự do" })).toBe("Full nội thất, nuôi được mèo");
-  expect(dacDiem({ "Nội thất": "Nội thất Cơ bản", "Thú cưng": "Không", "Giờ giấc": "Tự do" })).toBe("Nội thất cơ bản, giờ tự do");
-  expect(dacDiem({ "Nội thất": "-", "Thú cưng": "Cam kết", "Số người ở": "-" })).toBe("");
-  expect(dacDiem(undefined)).toBe("");
+const TN = (...ds: string[]) => "🏠 Cho thuê\n✨ TIỆN NGHI PHÒNG:\n" + ds.map((d) => "• " + d).join("\n") + "\n\n💬 Giá";
+
+test("mô tả: đồ đạc, số người, cọc; thiếu dữ liệu thì bỏ dòng", () => {
+  expect(moTaPhong(phong({
+    description: TN("Cửa sổ", "Nội thất Full", "Khóa vân tay", "Máy lạnh", "Máy giặt", "Máy giặt chung", "Tủ lạnh", "Giường", "Nệm", "WC riêng"),
+    specs: { "Nội thất": "Nội thất Full", "Thú cưng": "Được nuôi mèo", "Giờ giấc": "Tự do", "Số người ở": "Tối đa 2 người", "Tiền cọc": "1-1,5", "Thời hạn hợp đồng": "6-12 tháng", "Điện": "4.000 đ/kWh" },
+  }))).toEqual([
+    "Full nội thất: máy lạnh, máy giặt chung, tủ lạnh, giường, nệm.",
+    "Thêm cửa sổ, WC riêng, khoá vân tay.",
+    "Ở tối đa 2 người, giờ giấc tự do, nuôi được mèo.",
+    "Cọc 1-1,5 tháng, hợp đồng 6-12 tháng.",
+  ]);
+  expect(moTaPhong(phong({ description: TN("Máy lạnh"), specs: { "Nội thất": "Nội thất Trống" } }))).toEqual(["Phòng trống, có sẵn máy lạnh."]);
+  expect(moTaPhong(phong({ specs: {}, amenities: ["dieu_hoa", "ban_cong"] }))).toEqual(["Có sẵn máy lạnh.", "Thêm ban công."]);   // EvoHome không có mục tiện nghi
+  expect(moTaPhong(phong({ specs: { "Nội thất": "-", "Thú cưng": "Không", "Số người ở": "-", "Tiền cọc": "-" } }))).toEqual([]);
+  expect(moTaPhong(phong({ specs: undefined }))).toEqual([]);
 });
 
 test("chọn phòng: giá rải đều, không trùng đường, bỏ phòng đã đăng và phòng ít ảnh", async () => {
@@ -78,14 +90,17 @@ test("phòng hết hoặc không kiểm được thì thay phòng khác, lấy g
   expect(lan).toBeLessThanOrEqual(12);
 });
 
-test("bài đăng: tên khu ở dòng đầu, link ngắn, không lộ nội bộ", () => {
-  const a = phong({ address: "Khu vực Phạm Hữu Lầu, Xã Nhà Bè", district: "Huyện Nhà Bè", price_vnd: 3_800_000, unit_code: "103", specs: { "Loại phòng": "Studio", "Nội thất": "Nội thất Full", "Thú cưng": "Được nuôi mèo", "Hoa hồng": "40%" } });
-  const b = phong({ address: "1452/•• Huỳnh Tấn Phát, Phường Phú Mỹ", price_vnd: 4_300_000, area_m2: null, specs: {} });
-  const bai = soanBai([a, b], CUM[0]);
-  expect(bai.split("\n")[0]).toBe("QUẬN 7, NHÀ BÈ: 2 phòng từ 3,8 triệu");
-  expect(bai).toContain(`1. Studio 20m², Phạm Hữu Lầu, Nhà Bè: 3,8 triệu\n   Full nội thất, nuôi được mèo\n   nhadatradar.com/rh/RH${a.id.slice(0, 6).toUpperCase()}`);
-  expect(bai).toContain("2. Phòng, Huỳnh Tấn Phát, Quận 7: 4,3 triệu\n   nhadatradar.com/rh/");
-  expect(bai).toContain("0387 365 020");
-  expect(bai).not.toMatch(/undefined|null|NaN|1452|•|103|40%|friendz|evohome|—/i);
-  expect(soanBai([b, b], CUM[0])).not.toContain("Phát, Quận 7"); // cả bài một quận thì không lặp tên quận
+test("mỗi phòng một tin: quận ở dòng đầu, link ngắn, không lộ nội bộ", () => {
+  const a = phong({ address: "1452/•• Huỳnh Tấn Phát, Phường Phú Mỹ", price_vnd: 4_300_000, unit_code: "103", partner: "evohome", specs: { "Loại phòng": "Studio", "Nội thất": "Nội thất Full", "Hoa hồng": "40%", "Mã toà HiFriendz": "PRJ-1" } });
+  const ma = `nhadatradar.com/rh/RH${a.id.slice(0, 6).toUpperCase()}`;
+  expect(soanTin(a)).toBe(`Studio 20m², Huỳnh Tấn Phát, Quận 7: 4,3 triệu/tháng\nFull nội thất.\n${ma}`);
+  expect(soanTin(phong({ area_m2: null, specs: null, district: "Quận Bình Thạnh" }))).toMatch(/^Phòng, Phố \w+, Bình Thạnh: 4 triệu\/tháng\nnhadatradar\.com\/rh\/RH[0-9A-F]{6}$/);
+  expect(soanTin(a)).not.toMatch(/undefined|null|NaN|1452|•|103|40%|PRJ|friendz|evohome|—/i);
+  expect(TIN_LIEN_HE).toBe("Ưng phòng nào, nhắn mã phòng cho em qua Zalo 0387 365 020.\nĐiện, nước, phí dịch vụ ghi đủ trong link.");
+});
+
+test("2 ảnh mỗi tin, có ảnh dự phòng, không trùng nhau, bỏ video", () => {
+  expect(anhTin({ images: ["1.jpg", "v.mp4", "2.jpg", "3.jpg", "4.jpg"] })).toEqual([["1.jpg", "3.jpg"], ["2.jpg", "4.jpg"]]);
+  expect(anhTin({ images: ["1.jpg"] })).toEqual([["1.jpg"]]);
+  expect(anhTin({})).toEqual([]);
 });

@@ -194,7 +194,7 @@ const LOAI_TIM = { studio: "studio", gac: "phòng có gác", "1pn": "1 phòng ng
 const hoaDau = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const thuong = (s) => { const t = String(s).trim(); return t.charAt(0).toLowerCase() + t.slice(1); };
 
-function cauDuKien(k, f) {
+export function cauDuKien(k, f) {
   const v = f[k];
   if (!v) return null;
   switch (k) {
@@ -225,7 +225,7 @@ export function viTriCongKhai(tin) {
 }
 
 const gonTienNghi = (t) => t.toLowerCase().replace(/(?<![\p{L}])(wc|tv)(?![\p{L}])/gu, (m) => m.toUpperCase()).replace(/:\s*/, " ");
-const tienNghiMoTa = (moTa) => {
+export const tienNghiMoTa = (moTa) => {
   const i = String(moTa || "").indexOf("TIỆN NGHI PHÒNG:");
   if (i < 0) return [];
   const ds = [];

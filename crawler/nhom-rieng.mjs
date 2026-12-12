@@ -2,16 +2,16 @@
 //  NHÓM ZALO RIÊNG CỦA RADAR (12/12/2026) - chọn phòng và soạn bài. Hàm thuần, không gọi mạng, không gửi gì.
 //  zalo-dang-nhom.mjs lo phần DB, ảnh, gửi và trạng thái.
 //
-//  3 bài/ngày cho khách thuê, mỗi bài MỘT cụm khu và tên khu nằm ở dòng đầu, để khách tìm Quận 7 lướt qua được
-//  bài Gò Vấp. Thiết kế: docs/superpowers/specs/2026-12-12-nhom-zalo-rieng-design.md
+//  4 đợt/ngày cho khách thuê, mỗi đợt MỘT cụm khu, 3-4 phòng rồi một tin liên hệ. Mỗi phòng là một tin riêng: chữ + 2 ảnh, tên quận
+//  nằm ngay dòng đầu (13/12, anh Quang chọn thay cho một bài gộp 4 phòng). Thiết kế: docs/superpowers/specs/2026-12-12-nhom-zalo-rieng-design.md
 // ============================================================================
-import { maPhong, boDau } from "./zalo-tu-van-lead.mjs";
-import { viTriCongKhai } from "./zalo-tro-ly.mjs";
+import { maPhong, boDau, factsTuTin, TIEN_ICH } from "./zalo-tu-van-lead.mjs";
+import { cauDuKien, tienNghiMoTa, viTriCongKhai } from "./zalo-tro-ly.mjs";
 
-export const GIO_DANG = ["11:30", "17:30", "20:00"];
+export const GIO_DANG = ["09:00", "11:30", "17:30", "20:00"];
 const TRE_TOI_DA = 90;       // phút: máy tắt rồi bật lại thì bỏ khung cũ, không đăng dồn
 const SO_PHONG = 4;
-export const TOI_THIEU = 2;  // ít phòng hơn thì bỏ bài
+export const TOI_THIEU = 3;  // ít phòng hơn thì bỏ đợt
 const KIEM_TOI_DA = 12;      // số lần hỏi trang đối tác cho một bài
 const HOTLINE = "0387 365 020";
 
@@ -51,16 +51,29 @@ export function tenDuong(x) {
 /** "Quận Bình Thạnh" -> "Bình Thạnh", "Quận 7" giữ nguyên */
 export const tenQuan = (q) => String(q || "").replace(/^(Quận|Huyện|TP\.|Thành phố)\s+(?!\d)/i, "");
 
-/** Tối đa 2 ý đáng chú ý, chỉ lấy giá trị hiểu chắc */
-export function dacDiem(specs) {
-  const s = specs || {}, nt = String(s["Nội thất"] || ""), tc = String(s["Thú cưng"] || "").trim(), nguoi = String(s["Số người ở"] || "");
-  const y = [
-    /full|đầy đủ/i.test(nt) ? "full nội thất" : /cơ bản/i.test(nt) ? "nội thất cơ bản" : /trống/i.test(nt) ? "phòng trống, chưa có nội thất" : "",
-    /^(có|được|được nuôi)$/i.test(tc) ? "nuôi được thú cưng" : /^được nuôi mèo$/i.test(tc) ? "nuôi được mèo" : "",
-    /^tự do$/i.test(String(s["Giờ giấc"] || "").trim()) ? "giờ tự do" : "",
-    /^tối đa \d+ người$/i.test(nguoi.trim()) ? `ở ${nguoi.trim().toLowerCase()}` : "",
-  ].filter(Boolean).slice(0, 2);
-  return y.length ? hoaDau(y.join(", ")) : "";
+// thứ tự = thứ tự nhắc tới trong tin
+const DO_DAC = [["máy lạnh", /^(máy lạnh|điều hoà|điều hòa)/], ["máy giặt riêng", /^máy giặt riêng/], ["máy giặt chung", /^máy giặt chung/], ["máy giặt", /^máy giặt$/], ["tủ lạnh", /^tủ lạnh/],
+  ["giường", /^giường/], ["nệm", /nệm/], ["tủ quần áo", /^tủ quần áo/], ["bếp từ", /^bếp từ/], ["kệ bếp", /^(kệ bếp|tủ bếp)/], ["nước nóng", /^nước nóng/], ["tivi", /^tivi/]];
+const DIEM_CONG = [["ban công", /^ban công/], ["cửa sổ", /^cửa sổ/], ["gác lửng", /^gác/], ["thang máy", /^thang máy/], ["WC riêng", /^wc riêng/], ["khoá vân tay", /^kh(oá|óa) vân tay/], ["bảo vệ", /^bảo vệ/], ["camera", /^camera/], ["chỗ để xe", /^chỗ (để|giữ) xe/]];
+
+/** Các dòng mô tả của một phòng, chỉ nói điều dữ liệu có (điện, nước, phí để trong link). Không có gì thì trả [] */
+export function moTaPhong(x) {
+  const f = factsTuTin({ ...x, specs: x.specs || {} }, null);
+  const muc = tienNghiMoTa(x.description);
+  const co = (muc.length ? muc : (x.amenities || []).map((a) => TIEN_ICH[a]).filter(Boolean)).map((t) => t.normalize("NFC").toLowerCase().trim());
+  const loc = (bang, n) => bang.filter(([, re]) => co.some((t) => re.test(t))).map(([ten]) => ten).slice(0, n);
+  const do_ = loc(DO_DAC, 8).filter((t, _, ds) => t !== "máy giặt" || !ds.some((u) => u.startsWith("máy giặt "))).slice(0, 7), cong = loc(DIEM_CONG, 5);
+  const nt = f.noi_that || "";
+  const mo = /full|đầy đủ/i.test(nt) ? "full nội thất" : /cơ bản/i.test(nt) ? "nội thất cơ bản" : /trống/i.test(nt) ? "phòng trống" : "";
+  const dong1 = mo && do_.length && mo !== "phòng trống" ? `${mo}: ${do_.join(", ")}` : [mo, do_.length && `có sẵn ${do_.join(", ")}`].filter(Boolean).join(", ");
+  const tc = String(f.thu_cung || "");
+  const o = [
+    f.so_nguoi && cauDuKien("so_nguoi", f),
+    /^tự do$/i.test(f.gio_giac || "") && "giờ giấc tự do",
+    /^(có|được|được nuôi)$/i.test(tc) ? "nuôi được thú cưng" : /^được nuôi mèo$/i.test(tc) && "nuôi được mèo",
+  ].filter(Boolean);
+  const thue = [cauDuKien("coc", f)?.replace(/^(cọc [\d.,\s-]+)$/, "$1 tháng"), cauDuKien("hop_dong", f)].filter(Boolean);
+  return [dong1, cong.length && `${dong1 ? "thêm" : "có"} ${cong.join(", ")}`, o.join(", "), thue.join(", ")].filter(Boolean).map((d) => `${hoaDau(d)}.`);
 }
 
 export const laAnh = (u) => !/\.(mp4|mov|webm|m3u8)(\?|$)/i.test(String(u));
@@ -99,21 +112,20 @@ export async function chonPhong(ds, { daDang = new Set(), kiem }) {
 
 const trieu = (v) => `${String(Math.round(v / 1e5) / 10).replace(".", ",")} triệu`;
 
-/** phong: kết quả chonPhong (giá tăng dần) */
-export function soanBai(phong, cum) {
-  const quan = cum.quan.filter((q) => phong.some((x) => x.district === q)).map(tenQuan);
-  const dong = phong.map((x, i) => {
-    const loai = x.specs?.["Loại phòng"] || "Phòng";
-    const noi = [tenDuong(x), quan.length > 1 && tenQuan(x.district)].filter(Boolean).join(", ");
-    return [
-      `${i + 1}. ${loai}${x.area_m2 ? ` ${Math.round(x.area_m2)}m²` : ""}, ${noi}: ${trieu(x.price_vnd)}`,
-      dacDiem(x.specs) && `   ${dacDiem(x.specs)}`,
-      `   nhadatradar.com/rh/${maPhong(x.id)}`,
-    ].filter(Boolean).join("\n");
-  });
+/** Tin riêng gửi sau cùng của mỗi đợt */
+export const TIN_LIEN_HE = `Ưng phòng nào, nhắn mã phòng cho em qua Zalo ${HOTLINE}.\nĐiện, nước, phí dịch vụ ghi đủ trong link.`;
+
+/** Một phòng = một tin */
+export function soanTin(x) {
   return [
-    `${quan.join(", ").toLocaleUpperCase("vi")}: ${phong.length} phòng từ ${trieu(phong[0].price_vnd)}`,
-    ...dong,
-    `Ưng phòng nào, nhắn mã phòng qua Zalo ${HOTLINE}.\nĐiện, nước, phí dịch vụ ghi đủ trong link.`,
-  ].join("\n\n");
+    `${x.specs?.["Loại phòng"] || "Phòng"}${x.area_m2 ? ` ${Math.round(x.area_m2)}m²` : ""}, ${[tenDuong(x), tenQuan(x.district)].filter(Boolean).join(", ")}: ${trieu(x.price_vnd)}/tháng`,
+    ...moTaPhong(x),
+    `nhadatradar.com/rh/${maPhong(x.id)}`,
+  ].join("\n");
+}
+
+/** 2 ảnh mỗi tin; ảnh nào tải hỏng thì có sẵn ảnh khác thay, hai chỗ không bao giờ trùng ảnh */
+export function anhTin(x) {
+  const a = (x.images || []).filter(laAnh).slice(0, 6);
+  return [a.filter((_, i) => i % 2 === 0), a.filter((_, i) => i % 2 === 1)].filter((ds) => ds.length);
 }
