@@ -2,7 +2,7 @@
 
 Dùng tài khoản Zalo **clone** + [zalo-agent-cli](https://github.com/PhucMPham/zalo-agent-cli) để:
 1. **Nghe tin trong group BĐS** → AI bóc thành tin đăng → vào DB (chờ duyệt ở `/admin`).
-2. ~~Trợ lý chat 1-1~~: TẮT - bot bỏ qua tin 1-1, không trả lời trong chat (`sendReply` khoá cứng).
+2. Trợ lý chat 1-1 (`zalo-tro-ly.mjs`, 12/12/2026): tự tra DB và trả lời, việc cần người thì báo Telegram. Chi tiết: `docs/BAN-GIAO-NUC-ZALO.md` mục 3.
 3. **Đăng phòng rổ hàng lên nhóm CHO THUÊ theo khu vực** (`crawler/zalo-dang-nhom.mjs`, 29/10/2026): mỗi nhóm tối đa 1 tin/ngày, giờ rải ngẫu nhiên 08:30-19:30, chỉ phòng đúng khu vực nhóm, không đăng vào nhóm mua bán.
 
 Từ 28/10/2026 bot chạy 24/7 trên NUC công ty: xem [`deploy/nuc/README.md`](../deploy/nuc/README.md).

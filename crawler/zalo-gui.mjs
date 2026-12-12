@@ -19,11 +19,14 @@ const GIO = 60 * PHUT;
 const MAC_DINH = {
   tiengVongMs: 5 * PHUT,
   khachMoiGio: 40,          // tổng tin bot gửi khách / giờ
-  tuDongMoiKhachMoiGio: 3,  // bot tự trả lời 1 khách / giờ
+  tuDongMoiKhachMoiGio: 10, // bot tự trả lời 1 khách / giờ (đủ cho một cuộc hỏi đáp; chặn hai máy trả lời nhau vô tận)
   gioIm: [23, 7],           // [từ, đến) giờ VN: bot không tự nhắn khách
 };
 
 export const chuanHoaChu = (s) => String(s || "").replace(/\s+/g, " ").trim();
+
+// So tiếng vọng chỉ bằng chữ và số: Zalo có thể đổi khoảng trắng, dấu câu khi gửi trả lại
+const khoaVong = (s) => String(s || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 export function gioVN(ms) {
   return Number(new Date(ms).toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh", hour: "numeric", hour12: false })) % 24;
@@ -54,10 +57,10 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
   const conTrong = (arr, cua, luc) => { while (arr.length && luc - arr[0] > cua) arr.shift(); return arr; };
 
   function laTiengVong(thread, text) {
-    const luc = now(), chu = chuanHoaChu(text);
+    const luc = now(), chu = khoaVong(text);
     const ds = (soGui.get(String(thread)) || []).filter((x) => luc - x.luc < ch.tiengVongMs);
     soGui.set(String(thread), ds);
-    const i = ds.findIndex((x) => x.chu === chu);
+    const i = ds.findIndex((x) => khoaVong(x.chu) === chu);
     if (i < 0) return false;
     ds.splice(i, 1); // mỗi bản gửi chỉ khớp một tiếng vọng
     return true;
@@ -97,6 +100,7 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
 
     const viec = hangDoi.then(async () => {
       await ngu(thoiGianGo(chu, rand));
+      if (options.conGui && !options.conGui()) { traCho(); return { ok: false, lyDo: "nguoi_nhan" }; }   // người vừa nhắn tay
       // ghi sổ TRƯỚC khi gửi: tiếng vọng có thể về trước khi CLI trả kết quả
       soGui.set(thread, [...(soGui.get(thread) || []), { chu, luc: now() }]);
       try {
@@ -125,7 +129,7 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
   }
 
   /** Gửi ảnh (đường dẫn tệp) cho một người, cùng giờ im và hạn mức chung với tin chữ */
-  function guiAnh(thread, tep, { loai = "", type = "0" } = {}) {
+  function guiAnh(thread, tep, { loai = "", type = "0", conGui } = {}) {
     thread = String(thread);
     if (!tep?.length) return Promise.resolve({ ok: false, lyDo: "rong" });
     const luc0 = now();
@@ -134,6 +138,7 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
     dauKhach.push(luc0);
     const viec = hangDoi.then(async () => {
       await ngu(1500 + Math.round(rand() * 2000));
+      if (conGui && !conGui()) return { ok: false, lyDo: "nguoi_nhan" };
       const han = now() + ch.tiengVongMs;
       anhVong.set(thread, [...(anhVong.get(thread) || []), ...tep.map(() => han)]);
       let out;

@@ -195,7 +195,7 @@ test("cổng gửi: gửi ảnh bằng send-image và nhận ra tiếng vọng �
 
 test("nối trong bot: tư vấn 1-1 bỏ qua tiếng vọng ảnh; bot chặn người bảo dừng, bỏ bài tìm dự án", () => {
   const doc = (p: string) => fs.readFileSync(path.join(__dirname, "../..", p), "utf8");
-  expect(doc("crawler/zalo-tu-van-lead.mjs")).toContain('kieu === "anh" && cong.laTiengVongAnh?.(uid)');
+  expect(doc("crawler/zalo-tro-ly.mjs")).toContain('kieu === "anh" && cong.laTiengVongAnh?.(uid)');
   const bot = doc("crawler/zalo-bot.mjs");
   expect(bot).toContain("soChan.chan(");
   expect(bot).toContain("soChan.daChan(");

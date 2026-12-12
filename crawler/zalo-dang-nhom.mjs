@@ -30,6 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createClient } from "@supabase/supabase-js";
+import { baoTelegram } from "./bao-telegram.mjs";
 
 const chay = promisify(execFile);
 const CLI = process.env.ZALO_CLI || "zalo-agent";
@@ -185,12 +186,6 @@ async function taiAnh(x) {
     } catch { /* ảnh lỗi thì bỏ ảnh đó */ }
   }
   return { dir, tep };
-}
-
-async function baoTelegram(text) {
-  const { TELEGRAM_BOT_TOKEN: t, TELEGRAM_CHAT_ID: c } = process.env;
-  if (!t || !c) return;
-  try { await fetch(`https://api.telegram.org/bot${t}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: c, text }) }); } catch { /* không chặn */ }
 }
 
 if (THU) {

@@ -1,19 +1,14 @@
 import { test, expect } from "@playwright/test";
-import {
-  tinHieuCung, factsTuTin, soanTraLoiTuFacts, chuanHoaPhanLoai, quyetDinh, taoTuVan, cauChao, locNhapTheoNguCanh, soanTinSanKhach, trichXuatDinhDanh, timPhongPhuHop,
-} from "../../crawler/zalo-tu-van-lead.mjs";
+import { factsTuTin, soanTinSanKhach, trichXuatDinhDanh, timPhongPhuHop } from "../../crawler/zalo-tu-van-lead.mjs";
 import {
   tinhCanChi, tinhQuaiSo, traCuuPhongThuy, dinhDangPhongThuyChat, nhanDienCauHoiPhongThuy,
 } from "../../crawler/phong-thuy.mjs";
 import { laBaiTimPhong } from "../../crawler/khach-tim.mjs";
-import { hoiThoaiMoi, themTin, nguoiNhan } from "../../crawler/zalo-hoi-thoai.mjs";
+import { hoiThoaiMoi, themTin } from "../../crawler/zalo-hoi-thoai.mjs";
 import { taoCongGui, trongGioIm } from "../../crawler/zalo-gui.mjs";
 
-// Thiết kế lại chat 1-1 (1/11) sau sự cố: người chat tay báo giá, bot không thấy, khách hỏi "phí khác"
-// -> bot chào lại từ đầu, khách nghi bot, giục "alo anh ới?" -> bot chào lần hai.
-// 4/12/2026: đã gỡ thẻ báo và lệnh "K1234 ..." cho admin; bot chỉ tự trả lời hoặc im.
+// Dữ kiện phòng, cổng gửi, săn khách nhóm. Trả lời chat 1-1: zalo-tro-ly.spec.ts
 
-const PHUT = 60_000;
 const SANG = Date.parse("2026-11-01T03:00:00Z"); // 10:00 giờ VN
 const DEM = Date.parse("2026-11-01T17:00:00Z");  // 00:00 giờ VN
 
@@ -26,51 +21,12 @@ const TIN = {
 const RO_HANG = { partner: "evohome", unit_code: "305", commission: "40 80", exact_address: "12/3 Văn Chung",
   raw: { specs: { "Hoa hồng môi giới": "40 80", "Số phòng": "305", "Gửi xe": "100.000 đ/xe" } } };
 
-const pl = (o: Record<string, unknown>) => chuanHoaPhanLoai({ ngon_ngu: "vi", do_tin_cay: 0.9, khan: false, tom_tat: "", goi_y: [], hoi_ve: [], ...o });
-
-test("luật cứng: các câu trong sự cố", () => {
-  expect(tinHieuCung("Dạ phí khác bao nhiêu vậy a").can_nguoi).toBe(false);
-  expect(tinHieuCung("Tin nhắn tự động à a")).toMatchObject({ khan: true, ly_do: ["nghi_bot"] });
-  expect(tinHieuCung("Mình xem trọ luôn được không ạ, mình ở gần đó").ly_do).toContain("hen_xem");
-  expect(tinHieuCung("alo anh ới?")).toMatchObject({ khan: true, ly_do: ["goi_nguoi"] });
-  expect(tinHieuCung("", "anh").ly_do).toEqual(["gui_anh"]);
-});
-
-test("luật cứng: 'bớt giá' là mặc cả, không phải nghi bot; không dấu vẫn bắt", () => {
-  expect(tinHieuCung("bớt được không anh").ly_do).toEqual(["mac_ca"]);
-  expect(tinHieuCung("bot gia dc ko").ly_do).toEqual(["mac_ca"]);
-  expect(tinHieuCung("minh o gan do, qua coi luon dc ko").ly_do).toContain("hen_xem");
-  expect(tinHieuCung("phòng có máy giặt không").can_nguoi).toBe(false);
-  expect(tinHieuCung("cho mình xem thêm ảnh được không").can_nguoi).toBe(false);
-});
-
 test("dữ kiện: chỉ nhãn công khai, '-' là thiếu, lấy bổ sung từ rổ hàng", () => {
   const f = factsTuTin(TIN, RO_HANG);
   expect(f).toMatchObject({ ma: "RH1A2B3C", gia: "4,2 triệu/tháng", dien_tich: "20 m²", khu_vuc: "Phường 13, Quận Tân Bình",
     dien: "3.800 đ/kWh", gui_xe: "100.000 đ/xe", tien_ich: "máy lạnh, máy giặt" });
   expect(JSON.stringify(f)).not.toMatch(/305|40 80|12\/3|evohome/i);
   expect((factsTuTin({ ...TIN, specs: { "Nước": "-" } }, null) as Record<string, unknown>).nuoc).toBeUndefined();
-});
-
-test("câu tự trả lời: ráp từ DB, thiếu một khoản là không trả lời", () => {
-  const f = factsTuTin(TIN, RO_HANG);
-  const r = soanTraLoiTuFacts(["chi_phi"], f)!;
-  expect(r).toContain("Điện: 3.800 đ/kWh");
-  expect(r).toContain("Gửi xe: 100.000 đ/xe");
-  expect(soanTraLoiTuFacts(["chi_phi"], factsTuTin({ ...TIN, specs: { "Điện": "3.800 đ/kWh" } }, null))).toBeNull();
-  expect(soanTraLoiTuFacts(["con_trong"], f)).toBeNull();
-  expect(soanTraLoiTuFacts(["gia", "thu_cung"], f)).toBeNull();
-  expect(soanTraLoiTuFacts(["dien_tich"], factsTuTin({ ...TIN, area_m2: null }, null))).toBeNull(); // bản cũ điền "25m²"
-});
-
-test("đầu ra AI sai khuôn -> null, gợi ý có SĐT bị bỏ", () => {
-  expect(chuanHoaPhanLoai(null)).toBeNull();
-  expect(chuanHoaPhanLoai({ y_dinh: "tra_loi_luon" })).toBeNull();
-  const p = chuanHoaPhanLoai({ y_dinh: "hoi_thong_tin", hoi_ve: ["dien", "bay"], do_tin_cay: 7, goi_y: ["gọi 0909 123 456 nha", "Dạ điện 3.800đ"] })!;
-  expect(p).toMatchObject({ hoi_ve: ["dien"], do_tin_cay: 1, goi_y: ["Dạ điện 3.800đ"] });
-  // DB không có tình trạng còn phòng -> nháp khẳng định "vẫn còn" bị bỏ, để chỗ trống thì giữ
-  const c = chuanHoaPhanLoai({ y_dinh: "hoi_thong_tin", hoi_ve: ["con_trong"], goi_y: ["Phòng này hiện vẫn còn bạn nhé", "Phòng [còn/hết phòng] bạn nha"] })!;
-  expect(c.goi_y).toEqual(["Phòng [còn/hết phòng] bạn nha"]);
 });
 
 test("lượt chờ: câu bot ghi theo mốc quyết định, tin khách đến sau vẫn còn chờ", () => {
@@ -83,48 +39,10 @@ test("lượt chờ: câu bot ghi theo mốc quyết định, tin khách đến 
   expect(h.cho_tu).toBeNull();
 });
 
-test("chính sách: người đang chat thì bot im cho câu hỏi thường", () => {
-  const h = hoiThoaiMoi("1"); nguoiNhan(h, SANG - 2 * PHUT);
-  themTin(h, "khach", "Dạ phí khác bao nhiêu vậy a", "chu", SANG);
-  const qd = quyetDinh({ h, pl: pl({ y_dinh: "hoi_thong_tin", hoi_ve: ["chi_phi"] }), cung: tinHieuCung("Dạ phí khác bao nhiêu vậy a"),
-    facts: factsTuTin(TIN, RO_HANG), luc: SANG, tuDong: true });
-  expect(qd.tuTraLoi).toBeNull();
-});
-
-test("chính sách: bot chỉ tự trả lời khi bật cờ, đủ tin cậy và đủ dữ kiện", () => {
-  const facts = factsTuTin(TIN, RO_HANG);
-  const base = { h: hoiThoaiMoi("1"), cung: tinHieuCung("phí sao"), facts, luc: SANG };
-  const hoi = pl({ y_dinh: "hoi_thong_tin", hoi_ve: ["chi_phi"] });
-  expect(quyetDinh({ ...base, pl: hoi, tuDong: false }).tuTraLoi).toBeNull();
-  const ok = quyetDinh({ ...base, pl: hoi, tuDong: true });
-  expect(ok.tuTraLoi).toContain("Phí quản lý");
-  expect(quyetDinh({ ...base, pl: pl({ y_dinh: "hoi_thong_tin", hoi_ve: ["chi_phi"], do_tin_cay: 0.6 }), tuDong: true }).tuTraLoi).toBeNull();
-  expect(quyetDinh({ ...base, pl: null, tuDong: true }).tuTraLoi).toBeNull(); // AI sập
-});
-
-test("chính sách: câu chào chỉ một lần, cảm ơn thì kết thúc", () => {
-  const h = hoiThoaiMoi("1");
-  const chao = quyetDinh({ h, pl: pl({ y_dinh: "chao_hoi" }), cung: tinHieuCung("hello"), facts: null, luc: SANG, tuDong: true });
-  expect(chao).toMatchObject({ tuTraLoi: cauChao(false), laChao: true });
-  h.da_chao = true;
-  expect(quyetDinh({ h, pl: pl({ y_dinh: "chao_hoi" }), cung: tinHieuCung("alo"), facts: null, luc: SANG, tuDong: true }).tuTraLoi).toBeNull();
-  expect(quyetDinh({ h, pl: pl({ y_dinh: "cam_on_ket_thuc" }), cung: tinHieuCung("ok cảm ơn"), facts: null, luc: SANG, tuDong: true }))
-    .toMatchObject({ tuTraLoi: null, ketThuc: true });
-});
-
-test("nháp chối là bot bị loại khi hội thoại đã có tin bot tự gửi", () => {
-  const h = hoiThoaiMoi("1");
-  themTin(h, "khach", "hello", "chu", SANG); themTin(h, "bot", cauChao(false), "chu", SANG + 1);
-  const p = pl({ y_dinh: "nghi_bot", khan: true });
-  const nhap = ["Dạ không bạn ơi, mình là nhân viên tư vấn đây ạ.", "Đúng rồi bạn, tin vừa rồi là tự động, giờ mình trực tiếp hỗ trợ bạn nhé."];
-  expect(locNhapTheoNguCanh(nhap, p, h)).toEqual([nhap[1]]);
-  expect(locNhapTheoNguCanh(nhap, p, hoiThoaiMoi("2"))).toEqual(nhap); // chưa từng có tin bot: người thật nói "không" là thật
-});
-
 test("cổng gửi: nhận tiếng vọng, giờ im, lặp câu, hạn mức mỗi khách", async () => {
   let luc = SANG;
   const gui: string[][] = [];
-  const cong = taoCongGui({ cli: async (a: string[]) => { gui.push(a); }, now: () => luc, ngu: async () => {}, rand: () => 0 });
+  const cong = taoCongGui({ cli: async (a: string[]) => { gui.push(a); }, now: () => luc, ngu: async () => {}, rand: () => 0, cauHinh: { tuDongMoiKhachMoiGio: 3 } });
   expect((await cong.gui("9", "Dạ  phòng RH1", { loai: "khach_tu_dong" })).ok).toBe(true);
   expect(cong.laTiengVong("9", "Dạ phòng RH1")).toBe(true);
   expect(cong.laTiengVong("9", "Dạ phòng RH1")).toBe(false); // mỗi bản gửi chỉ khớp một lần
@@ -144,84 +62,6 @@ test("cổng gửi: lỗi CLI trả lại hạn mức", async () => {
   expect(await cong.gui("9", "a", { loai: "khach_tu_dong" })).toMatchObject({ ok: false, lyDo: "loi_cli" });
   loi = false;
   expect((await cong.gui("9", "a", { loai: "khach_tu_dong" })).ok).toBe(true);
-});
-
-// Phát lại sự cố qua bộ điều phối với Zalo, DB và AI giả
-function heGia() {
-  let luc = SANG;
-  const daGui: { thread: string; text: string; loai: string }[] = [];
-  const dem = new Map<string, ReturnType<typeof hoiThoaiMoi>>();
-  const kho = {
-    lay: async (uid: string) => dem.get(String(uid)) ?? (dem.set(String(uid), hoiThoaiMoi(uid)), dem.get(String(uid))!),
-    luu: async () => {},
-    tatCa: () => [...dem.values()],
-  };
-  const soGui = new Set<string>();
-  const cong = {
-    gui: async (thread: string, text: string, { loai }: { loai: string }) => { daGui.push({ thread: String(thread), text, loai }); soGui.add(`${thread}|${text}`); return { ok: true }; },
-    laTiengVong: (thread: string, text: string) => soGui.delete(`${thread}|${text}`),
-  };
-  // DB không có tin nào khớp (khách chỉ gửi ảnh, không gửi mã)
-  const rong: any = new Proxy({}, { get: (_t, k) => (k === "then" ? (r: any) => r({ data: [], error: null }) : () => rong) });
-  const sb = { from: () => rong };
-  const goiAI: { n: number; tra: any } = { n: 0, tra: null };
-  const tv = taoTuVan({ sb, kho, cong, tuDong: true, now: () => luc, log: { log() {}, error() {} } as unknown as Console,
-    goiAI: async () => { goiAI.n++; return goiAI.tra; } });
-  return { tv, daGui, dem, goiAI, troi: (ms: number) => { luc += ms; } };
-}
-
-test("phát lại sự cố: bot không chen vào cuộc người đang chat", async () => {
-  const { tv, daGui, dem, goiAI, troi } = heGia();
-  const KHACH = "5550004249";
-
-  // 1. khách gửi ảnh phòng + hỏi giá -> bot không tự trả lời (không đọc được ảnh)
-  goiAI.tra = { y_dinh: "hoi_thong_tin", hoi_ve: ["gia"], do_tin_cay: 0.9, khan: false, ngon_ngu: "vi", tom_tat: "Hỏi giá phòng trong ảnh", goi_y: [] };
-  await tv.khachNhan({ uid: KHACH, ten: "Lan", chu: "phòng này giá sao a", kieu: "anh" });
-  expect(daGui).toHaveLength(0);
-
-  // 2. anh Quang chat tay từ điện thoại
-  troi(PHUT);
-  await tv.tuGuiNhan({ uid: KHACH, chu: "4tr2 bạn ạ" });
-  expect(dem.get(KHACH)!.che_do).toBe("nguoi");
-
-  // 3. khách hỏi tiếp "phí khác" -> bot im, không tốn lượt AI
-  troi(PHUT); const aiTruoc = goiAI.n;
-  await tv.khachNhan({ uid: KHACH, ten: "Lan", chu: "Dạ phí khác bao nhiêu vậy a" });
-  expect(daGui).toHaveLength(0);
-  expect(goiAI.n).toBe(aiTruoc);
-
-  // 4. khách nghi bot / giục -> người thật đã tiếp nhận nên bot vẫn im
-  troi(PHUT);
-  await tv.khachNhan({ uid: KHACH, ten: "Lan", chu: "Tin nhắn tự động à a" });
-  await tv.khachNhan({ uid: KHACH, ten: "Lan", chu: "alo anh ới?" });
-  expect(daGui).toHaveLength(0);
-});
-
-test("tiếng vọng câu bot tự gửi không bị coi là người thật nhận cuộc", async () => {
-  const { tv, daGui, dem, goiAI } = heGia();
-  goiAI.tra = { y_dinh: "chao_hoi", do_tin_cay: 0.95, khan: false, ngon_ngu: "vi", tom_tat: "", goi_y: [] };
-  await tv.khachNhan({ uid: "777", ten: "Khách", chu: "hello" });
-  await new Promise((r) => setTimeout(r, 0));
-  const cauBot = daGui.find((g) => g.thread === "777")!;
-  expect(cauBot.text).toBe(cauChao(false));
-  await tv.tuGuiNhan({ uid: "777", chu: cauBot.text });
-  expect(dem.get("777")!.che_do).toBe("bot");
-});
-
-test("sự kiện phi ngôn ngữ: cuộc gọi, sticker, tin thoại được bot phản hồi một câu chuẩn", async () => {
-  const { tv, daGui } = heGia();
-
-  // 1. Khách gọi nhỡ -> bot gửi câu xin lỗi lỡ cuộc gọi
-  await tv.khachNhan({ uid: "9990001111", ten: "Hoàng", chu: "", kieu: "cuoc_goi" });
-  expect(daGui.find((g) => g.thread === "9990001111")!.text).toContain("lỡ cuộc gọi");
-
-  // 2. Khách gửi sticker -> câu chào lọc rổ hàng 1.400+ căn
-  await tv.khachNhan({ uid: "9990002222", ten: "Hà", chu: "", kieu: "sticker" });
-  expect(daGui.find((g) => g.thread === "9990002222")!.text).toContain("1.400+ căn");
-
-  // 3. Khách gửi tin thoại -> xin gửi chữ
-  await tv.khachNhan({ uid: "9990003333", ten: "Nam", chu: "", kieu: "giong_noi" });
-  expect(daGui.find((g) => g.thread === "9990003333")!.text).toContain("tin nhắn thoại");
 });
 
 test("săn khách tìm phòng: nhận diện tin tìm phòng, soạn tin rep nhóm và tin nhắn riêng 1-1", () => {
@@ -270,31 +110,11 @@ test("cổng gửi: hỗ trợ gửi tin nhóm có mention và thả tim (react)
   expect(cacLenh).toContainEqual(["msg", "react", "-t", "1", "-c", "cli_888", "msg_999", "group_123", "/-heart"]);
 });
 
-test("đồng bộ vận hành: hotline 0387 365 020 (Lê Quang), mã phòng RH, 5 khoản phí minh bạch", () => {
+test("đồng bộ vận hành: hotline 0387 365 020 (Lê Quang), mã phòng RH", () => {
   // 1. Tra cứu mã phòng RHxxxxxx từ tin nhắn
   expect(trichXuatDinhDanh("Phòng RH017FC5 còn không bạn?")).toEqual({ kieu: "ma_rh", giaTri: "RH017FC5" });
   expect(trichXuatDinhDanh("căn rh1a2b3c giá sao")).toEqual({ kieu: "ma_rh", giaTri: "RH1A2B3C" });
   expect(trichXuatDinhDanh("mã: 1A2B3C")).toEqual({ kieu: "ma_rh", giaTri: "RH1A2B3C" });
-
-  // 2. Bóc tách 5 khoản phí minh bạch và Hotline Radar
-  const f = factsTuTin(TIN, RO_HANG);
-  const r = soanTraLoiTuFacts(["chi_phi"], f)!;
-  expect(r).toContain("Phòng RH1A2B3C bên mình tính phí rõ ràng từ đầu như này nha:");
-  expect(r).toContain("Điện: 3.800 đ/kWh");
-  expect(r).toContain("Nước: 100.000 đ/người");
-  expect(r).toContain("Gửi xe: 100.000 đ/xe");
-  expect(r).toContain("Dịch vụ (Phí quản lý): 150.000 đ/phòng");
-  expect(r).toContain("Tiền phòng: 4,2 triệu/tháng");
-  expect(r).toContain("0387 365 020");
-  expect(r).toContain("Bên mình dẫn coi phòng miễn phí");
-
-  // 3. AI draft cho phép hotline chính thức nhưng chặn SĐT lạ
-  const goiYHopLe = ["Hotline/Zalo: 0387 365 020 (Lê Quang)"];
-  const pl1 = chuanHoaPhanLoai({ y_dinh: "hoi_thong_tin", hoi_ve: ["dien"], do_tin_cay: 0.9, goi_y: goiYHopLe });
-  expect(pl1?.goi_y).toEqual(goiYHopLe);
-
-  const pl2 = chuanHoaPhanLoai({ y_dinh: "hoi_thong_tin", hoi_ve: ["dien"], do_tin_cay: 0.9, goi_y: ["Gọi số 0912 345 678 nhé"] });
-  expect(pl2?.goi_y).toEqual([]);
 });
 
 test("timPhongPhuHop: tự tra cứu DB theo loại phòng (1PN, VP) ngay cả khi khách không ghi quận", async () => {

@@ -2,7 +2,7 @@
 //  Zalo bot (không cần OA/GPKD) - cầu nối zalo-agent-cli <-> NhaDat Radar.
 //  Lắng nghe tin nhắn Zalo (acc clone, đăng nhập QR bằng zalo-agent-cli),
 //  tin NHÓM: Gemini bóc tin BĐS -> lưu (không bao giờ trả lời trong nhóm).
-//  chat 1-1: zalo-tu-van-lead.mjs - bot tự trả lời khi đủ điều kiện (cờ ZALO_AUTO_REPLY_KHACH), còn lại im để người thật chat tay.
+//  chat 1-1: zalo-tro-ly.mjs - tự tra DB và trả lời (cờ ZALO_AUTO_REPLY_KHACH), việc cần người thì báo Telegram.
 //
 //  CHẠY TRÊN MÁY/VPS (giữ phiên đăng nhập), KHÔNG chạy trên Vercel.
 //  Cài 1 lần:  npm i -g zalo-agent-cli   (rồi đăng nhập: zalo-agent login  -> quét QR)
@@ -11,16 +11,19 @@
 //  ⚠ Dùng tài khoản Zalo CLONE - API không chính thức có thể bị Zalo khoá.
 // ============================================================================
 import { spawn, execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { qualityGate, BDS_KEYWORD, PHONE_RE, AREA_HINT } from "./quality-gate.mjs";
 import { canonProvince, quanTheoDB } from "./chung.mjs";
-import { taoTuVan, BOT_TU_DONG_TRA_LOI_KHACH, soanTinSanKhach, timPhongPhuHop, TIEN_ICH } from "./zalo-tu-van-lead.mjs";
+import { BOT_TU_DONG_TRA_LOI_KHACH, soanTinSanKhach, timPhongPhuHop } from "./zalo-tu-van-lead.mjs";
+import { taoTuVan, kiemConPhong } from "./zalo-tro-ly.mjs";
+import { baoTelegram } from "./bao-telegram.mjs";
 import { taoKhoHoiThoai, themTin } from "./zalo-hoi-thoai.mjs";
 import { laBaiMoiGioiTimHang, SYS_MG, timCanChoMoiGioi, soanTinHopTac, khoaTrung, coTenDuAn, nhuCauMoiGioi, duocMoi, laYeuCauDung, taoSoChan } from "./san-moi-gioi.mjs";
-import { taiAnhTam } from "./zalo-anh.mjs";
+import { taiAnhTam, taiAnhChoAI } from "./zalo-anh.mjs";
 import { taoCongGui, trongGioIm } from "./zalo-gui.mjs";
 
 // Zalo cá nhân của chủ: bot bỏ qua tin từ số này (không coi là khách, không tự trả lời)
@@ -97,15 +100,15 @@ poster_role: "chinh_chu" nếu họ nói "chính chủ", "nhà mình/bác/chị 
 amenities: nhận các nhãn chuẩn: ban_cong, cua_so, gac_lung, thang_may, gio_tu_do, khong_chung_chu, nuoi_pet, may_lanh, tu_lanh, may_giat, may_nuoc_nong, bao_ve, khoa_van_tay, ho_boi, phong_gym, noi_that_day_du.
 CHỈ lấy thứ họ ghi rõ, không có thì null/bỏ nhãn - tuyệt đối không bịa. direction là hướng nhà/đất (Đông, Tây Nam...), furnishing là nội thất, legal là pháp lý, bedrooms/bathrooms/floors là số PN/WC/tầng - các trường riêng này đừng lặp lại trong specs.`;
 
-// Gọi Gemini trả JSON - dùng chung cho classify + bóc specs từ đáp án Cầu Nối
-async function goiGeminiJSON(prompt) {
+// Gọi Gemini trả JSON. anh: [{ mime, data(base64) }] để đọc ảnh khách gửi
+async function goiGeminiJSON(prompt, anh = []) {
   for (const k of KEYS) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const timer = setTimeout(() => ctrl.abort(), anh.length ? 30000 : 15000);
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${k}`,
         { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal,
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0 } }) });
+          body: JSON.stringify({ contents: [{ parts: [...anh.map((a) => ({ inline_data: { mime_type: a.mime, data: a.data } })), { text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0 } }) });
       if (res.status === 429) continue;
       const j = await res.json();
       return JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
@@ -125,8 +128,13 @@ const chayCli = (args) => new Promise((resolve, reject) =>
 const khoHoiThoai = taoKhoHoiThoai({ sb });
 const congGui = taoCongGui({ cli: chayCli });
 const soChan = taoSoChan({ sb });
-const tuVan = taoTuVan({ sb, kho: khoHoiThoai, cong: congGui, goiAI: goiGeminiJSON });
-console.log(`Chat 1-1: ${BOT_TU_DONG_TRA_LOI_KHACH ? "bot được tự trả lời câu hỏi dữ kiện" : "bot chỉ ghi nhận hội thoại, không tự trả lời (ZALO_AUTO_REPLY_KHACH tắt)"}`);
+// EvoHome: lượt quét gần nhất ghi lại file này (ro-hang chạy cùng thư mục trên máy 146)
+const lucQuetEvo = () => { try { return statSync("crawler/private/evohome.json").mtimeMs; } catch { return null; } };
+const tuVan = taoTuVan({
+  sb, kho: khoHoiThoai, cong: congGui, goiAI: goiGeminiJSON, tuDong: BOT_TU_DONG_TRA_LOI_KHACH,
+  bao: baoTelegram, taiAnh: taiAnhChoAI, taiAnhGui: (urls) => taiAnhTam(urls, 9), kiemPhong: (p) => kiemConPhong(p, { lucQuetEvo }),
+});
+console.log(`Chat 1-1: ${BOT_TU_DONG_TRA_LOI_KHACH ? "bot tự tra DB và trả lời, việc cần người thì báo Telegram" : "bot không tự trả lời (ZALO_AUTO_REPLY_KHACH tắt), chỉ báo Telegram kèm câu gợi ý"}`);
 
 /** Loại tin Zalo -> "chu" | "anh" | "sticker" | "giong_noi" | "video" | "tep" | "vi_tri" | "khac" */
 function kieuTin(msgType, laAnh, text) {
@@ -680,7 +688,9 @@ function startListener() {
   // windowsHide: chưa `zalo-agent login` thì listen chết ngay -> vòng restart 5s, mỗi lần spawn bật 1 cửa sổ
   // CMD nảy lên màn hình liên tục (sự cố 17/8). Ẩn cửa sổ để lỗi chỉ nằm trong log pm2.
   // -e chỉ nghe "message", bỏ auto-accept và không tự động duyệt bạn
-  const child = spawn(CLI, [...ZALO.pre, "--json", "listen", "-e", "message", "-f", "all"], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
+  // Thư viện Zalo mặc định GIẤU tin tự gửi (selfListen=false) và CLI không có cờ để bật -> nạp trước file bật hộ.
+  const tuNghe = ZALO.pre.length ? ["--import", pathToFileURL(path.join(import.meta.dirname, "zalo-nghe-tin-minh.mjs")).href] : [];
+  const child = spawn(CLI, [...tuNghe, ...ZALO.pre, "--json", "listen", "-e", "message", "-f", "all"], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true, env: { ...process.env, ZALO_CLI_THAT: ZALO.pre[0] || "" } });
   child.on("error", (e) => console.error("spawn zalo-agent lỗi:", e.message)); // CLI thiếu/ENOENT -> không văng uncaught (audit 16/8)
 
   // Xử lý 1 event (async). Chạy TUẦN TỰ qua hàng đợi promise - handler 'data' cũ là async + await trong vòng lặp
@@ -697,7 +707,7 @@ function startListener() {
     // biết chính xác (đừng đoán thêm lần thứ ba).
     const text = (typeof raw === "string" ? raw
       : laAnh ? raw?.desc ?? raw?.description ?? raw?.caption ?? raw?.title ?? ""
-      : raw?.text ?? raw?.title ?? "").toString().trim();
+      : raw?.text ?? [raw?.title, raw?.href].filter(Boolean).join(" ")).toString().trim();   // tin dạng link: mã phòng nằm trong href
     if (laAnh && !text) console.log(`  (chat.photo không thấy caption - fields: ${Object.keys(raw).join(",")})`);
     const isSelf = ev.isSelf ?? d.isSelf ?? d.self ?? false;
     // zca-js: ThreadType 0=User, 1=Group (số) - kèm các biến thể chuỗi để chắc ăn
@@ -705,7 +715,7 @@ function startListener() {
     const isGroup = (ev.isGroup ?? d.isGroup ?? false) || t === 1 || t === "1" || t === "group";
     if (!fromId) return;
 
-    // CHAT 1-1 -> zalo-tu-van-lead.mjs. Tin "tự gửi" là tiếng vọng của bot HOẶC người thật chat tay
+    // CHAT 1-1 -> zalo-tro-ly.mjs. Tin "tự gửi" là tiếng vọng của bot HOẶC người thật chat tay
     // từ điện thoại/PC (cổng gửi phân biệt); tin từ Zalo của chủ thì bỏ qua.
     if (!isGroup) {
       const kieu = kieuTin(msgType0, laAnh, text);
@@ -716,7 +726,7 @@ function startListener() {
           const ten = d.dName || d.sender?.name || d.displayName || d.name || null;
           console.log(`← [1-1 ${fromId}${ten ? ` (${ten})` : ""}] ${text ? text.slice(0, 80) : `[${kieu}]`}`);
           if (laYeuCauDung(text)) await soChan.chan(fromId, text);
-          await tuVan.khachNhan({ uid: fromId, ten, chu: text, kieu });
+          await tuVan.khachNhan({ uid: fromId, ten, chu: text, kieu, anh: laAnh ? raw.href || raw.thumb || null : null });
         }
       } catch (e) { console.error("tư vấn 1-1 lỗi:", e.message); }
       return;
@@ -752,4 +762,5 @@ function startListener() {
 // Đăng tin lên nhóm đã chuyển sang crawler/zalo-dang-nhom.mjs (29/10: theo khu vực, 1 tin/nhóm/ngày, chỉ rổ hàng).
 if (process.argv[2] === "post") { console.error("Chế độ post đã bỏ - dùng: node --env-file=.env.local crawler/zalo-dang-nhom.mjs"); process.exit(1); }
 await khoHoiThoai.napTatCa(); // hội thoại đang dở (người đang chat, khách đang chờ) sống qua restart
+tuVan.noiLai();
 startListener();
