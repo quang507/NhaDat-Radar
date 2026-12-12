@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { khoangIdTuMa } from "@/lib/ro-hang";
+import { gocWeb } from "@/lib/goc-web";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +12,10 @@ export async function GET(
   const { code } = await params;
   const rawCode = (code || "").trim();
   const khoang = khoangIdTuMa(rawCode);
+  const goc = gocWeb(request);
 
   if (!khoang) {
-    return NextResponse.redirect(new URL(`/search?q=${encodeURIComponent(rawCode)}`, request.url));
+    return NextResponse.redirect(new URL(`/search?q=${encodeURIComponent(rawCode)}`, goc));
   }
 
   const admin = createAdminClient();
@@ -28,8 +30,10 @@ export async function GET(
     .maybeSingle();
 
   if (listing?.id) {
-    return NextResponse.redirect(new URL(`/listings/${listing.id}`, request.url));
+    // bài trong nhóm Zalo của Radar dùng link ngắn này: gắn nguồn ở đây để link trong bài khỏi dài
+    const nguon = request.nextUrl.searchParams.get("utm_source") || "link_ma";
+    return NextResponse.redirect(new URL(`/listings/${listing.id}?utm_source=${encodeURIComponent(nguon)}`, goc));
   }
 
-  return NextResponse.redirect(new URL(`/search?q=${encodeURIComponent(rawCode)}&khong_tim_thay_ma=1`, request.url));
+  return NextResponse.redirect(new URL(`/search?q=${encodeURIComponent(rawCode)}&khong_tim_thay_ma=1`, goc));
 }

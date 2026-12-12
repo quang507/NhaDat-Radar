@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { phaiChan } from "@/lib/bot";
+import { gocWeb } from "@/lib/goc-web";
 
 // 29/10 (Clarity + Search Console): tên miền Vercel tự cấp vẫn mở ra bản sao của cả site và có khách vào
 // (42 lượt vào trang chủ trong 90 ngày) -> Google thấy hai site trùng nhau. Chuyển vĩnh viễn về tên miền chính.
@@ -34,7 +35,7 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === "/phong-tro-duoi-3-trieu" && request.nextUrl.searchParams.has("quan")) {
     const qSlug = slugQuanHcm(request.nextUrl.searchParams.get("quan") || "");
     const dest = qSlug ? `/nha-dat-cho-thue/ho-chi-minh/${qSlug}/phong-tro/duoi-3-trieu` : "/phong-tro-duoi-3-trieu";
-    return NextResponse.redirect(new URL(dest, request.url), 301);
+    return NextResponse.redirect(new URL(dest, gocWeb(request)), 301);
   }
   return await updateSession(request);
 }
