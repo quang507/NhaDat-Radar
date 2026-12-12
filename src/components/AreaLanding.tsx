@@ -27,7 +27,7 @@ import ThanhLienHeKhuVuc from "@/components/ThanhLienHeKhuVuc";
 import { cauTraLoiGia } from "@/lib/tom-tat-gia";
 import { baiLienQuanKhuVuc } from "@/lib/bai-khu-vuc";
 import { slugTinhThayThe } from "@/lib/sap-nhap";
-import { areaH1, areaTitle, ngayVN, SO_TIN_LEN_TIEU_DE } from "@/lib/tieu-de-khu-vuc";
+import { areaH1, areaTitle, ngayVN, quanTheoSlug, SO_TIN_LEN_TIEU_DE } from "@/lib/tieu-de-khu-vuc";
 import { vuaDai } from "@/lib/tieu-de-seo";
 export { areaH1, areaTitle, SO_TIN_LEN_TIEU_DE };
 
@@ -57,7 +57,7 @@ export async function resolveArea(provinceSlug: string, districtSlug?: string): 
   if (!provName) return null;
   const area: AreaInfo = { province: provName, ...counts[provName] };
   if (!districtSlug) return { province: provName, district: null, area };
-  const dist = Object.keys(area.districts).find((d) => slugify(d) === districtSlug);
+  const dist = quanTheoSlug(area.districts, districtSlug);
   if (!dist) return null;
   return { province: provName, district: dist, area };
 }

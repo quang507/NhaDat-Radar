@@ -63,6 +63,7 @@ export function canonDistrictName(d) {
        .replace(/^(tx\.?|thị xã|thi xa)\s+/i, "Thị xã ");
   if (/^(Quận )?Thủ Đức$/i.test(s)) s = "TP. Thủ Đức";        // Thủ Đức đã lên TP (2021) - "Thủ Đức" trần cũng gộp (21/8: DB tách 53 tin bucket riêng)
   if (/^Thủ Dầu Một$/i.test(s)) s = "TP. Thủ Dầu Một";
+  s = s.normalize("NFC").replace(/hoà$/, "hòa").replace(/Hoà$/, "Hòa");   // "TP. Biên Hoà" và "TP. Biên Hòa" từng thành hai quận (12/12)
   s = s.replace(/^Quận\s+0?(\d{1,2})$/, "Quận $1");             // "Quận 07" -> "Quận 7"
   return s;
 }

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { tieuDeDiemNeo, moTaDiemNeo, tieuDeBaoCao, moTaBaoCao, moTaDaiHoc, TIEU_DE_TOI_DA, MO_TA_TOI_DA } from "../../src/lib/tieu-de-seo";
-import { areaTitle } from "../../src/lib/tieu-de-khu-vuc";
+import { areaTitle, quanTheoSlug } from "../../src/lib/tieu-de-khu-vuc";
 import { DIEM_NEO } from "../../src/lib/diem-neo";
 import { DANH_SACH_DAI_HOC } from "../../src/lib/dai-hoc";
 import { GIU_INDEX, NGUONG, DU_SITEMAP, duocIndexLoai, khaiSitemap, khaiSitemapLoai, duAnDuocIndex, khaiSitemapDuAn } from "../../src/lib/seo-index";
@@ -83,4 +83,12 @@ test("deploy mở trước trang sau khi nhả khoá và chỉ khi web đã lên
   const ps = fs.readFileSync(path.join(__dirname, "../../deploy/may-146/deploy_web.ps1"), "utf8");
   expect(ps.indexOf("mo-truoc.mjs")).toBeGreaterThan(ps.indexOf("ReleaseMutex"));
   expect(ps).toMatch(/if \(\$daLen\) \{/);
+});
+
+test("một slug hai cách viết: lấy tên nhiều tin nhất, bộ nhập gộp Hoà về Hòa", async () => {
+  expect(quanTheoSlug({ "TP. Biên Hoà": { ban: 2, cho_thue: 0 }, "TP. Biên Hòa": { ban: 9, cho_thue: 0 } }, "tp-bien-hoa")).toBe("TP. Biên Hòa");
+  expect(quanTheoSlug({ "Quận 7": { ban: 1, cho_thue: 1 } }, "quan-8")).toBeUndefined();
+  const { canonDistrictName } = await import("../../crawler/chung.mjs");
+  expect(canonDistrictName("TP. Biên Hoà")).toBe("TP. Biên Hòa");
+  expect(canonDistrictName("Quận Gò Vấp")).toBe("Quận Gò Vấp");
 });

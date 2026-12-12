@@ -1,6 +1,6 @@
 // Tiêu đề và H1 trang khu vực (/nha-dat-ban, /nha-dat-cho-thue). Tách khỏi AreaLanding 10/12 để test được không cần Supabase.
 import { PROP, tenKhuVucGon } from "./format";
-import { DEAL_WORD } from "./slug";
+import { DEAL_WORD, slugify } from "./slug";
 import { vuaDai } from "./tieu-de-seo";
 
 type Deal = "ban" | "cho_thue";
@@ -41,5 +41,14 @@ export function areaTitle(deal: Deal, province: string, district: string | null,
   const dau = `${DEAL_WORD[deal]} ${what} ${where}${so ? ` - ${so} tin` : ""}`;
   return vuaDai([`${dau}, cập nhật ${ngayVN()} | Radar`, `${dau} | Radar`, dau]);
 }
+/**
+ * Slug quận -> tên quận. Nguồn viết hai kiểu ("TP. Biên Hoà" 2 tin, "TP. Biên Hòa" 9 tin) cho cùng một slug: lấy tên nhiều tin
+ * nhất. 12/12: lấy tên gặp trước nên trang Biên Hòa hiện 2 tin và thành noindex trong khi sitemap khai theo nhóm 9 tin.
+ */
+export function quanTheoSlug(districts: Record<string, { ban: number; cho_thue: number }>, slug: string): string | undefined {
+  return Object.keys(districts).filter((d) => slugify(d) === slug)
+    .sort((a, b) => districts[b].ban + districts[b].cho_thue - districts[a].ban - districts[a].cho_thue)[0];
+}
+
 /** Dưới mức này tiêu đề không ghi số tin ("1 tin", "3 tin" làm khách bỏ qua kết quả). */
 export const SO_TIN_LEN_TIEU_DE = 20;
