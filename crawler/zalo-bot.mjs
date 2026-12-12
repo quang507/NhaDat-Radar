@@ -716,12 +716,11 @@ function startListener() {
     if (!fromId) return;
 
     // CHAT 1-1 -> zalo-tro-ly.mjs. Tin "tự gửi" là tiếng vọng của bot HOẶC người thật chat tay
-    // từ điện thoại/PC (cổng gửi phân biệt); tin từ Zalo của chủ thì bỏ qua.
+    // từ điện thoại/PC (cổng gửi phân biệt); Zalo của chủ cũng được trả lời như khách (để anh tự thử bot).
     if (!isGroup) {
       const kieu = kieuTin(msgType0, laAnh, text);
       try {
         if (isSelf) await tuVan.tuGuiNhan({ uid: ev.threadId ?? d.threadId ?? d.idTo ?? fromId, chu: text, kieu });
-        else if (String(fromId) === CHU_UID) { /* chủ nhắn tay vào acc bot: không phải khách */ }
         else {
           const ten = d.dName || d.sender?.name || d.displayName || d.name || null;
           console.log(`← [1-1 ${fromId}${ten ? ` (${ten})` : ""}] ${text ? text.slice(0, 80) : `[${kieu}]`}`);

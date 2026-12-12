@@ -58,7 +58,7 @@ Không có giá trị bí mật nào trong file này.
     gợi ý. Cần `crawler/zalo-nghe-tin-minh.mjs` (nạp bằng `node --import`) vì zca-js mặc định giấu tin tự gửi.
   - Giờ im 23h-7h: khách nhắn đêm được trả lời từ 7h sáng. Hạn mức: 10 tin tự động/khách/giờ, 40 tin/giờ toàn nick.
   - Tắt tự trả lời (vẫn báo Telegram): `ZALO_AUTO_REPLY_KHACH=false` trong `.env.local` rồi chạy lại task.
-  - Tin từ Zalo của chủ (`ZALO_ADMIN_UID`) bị bỏ qua. Trạng thái ở `bot_state` (`loai='zalo_hoi_thoai'`), sống qua restart.
+  - Zalo của chủ (`ZALO_ADMIN_UID`) nhắn riêng thì bot trả lời như khách, để tự thử; trong nhóm vẫn bỏ qua. Trạng thái ở `bot_state` (`loai='zalo_hoi_thoai'`), sống qua restart.
 - **Đăng** (`crawler/zalo-dang-nhom.mjs`): chỉ phòng rổ hàng của Radar (`source='ro_hang'`), đúng khu vực + khoảng
   giá + loại phòng của nhóm; mỗi nhóm ≤ 1 tin/ngày, giờ rải ngẫu nhiên 08:30-19:30, cách nhau ≥ 25 phút, ≤ 10 tin/ngày,
   không lặp phòng trong nhóm, không trùng phòng giữa các nhóm trong ngày. Bài gồm giá, diện tích, phường/quận, chi phí
