@@ -15,7 +15,7 @@ import {
 // cam kết DUY NHẤT là "chỉ thu phí khi khách ký hợp đồng" (không hứa số ngày / hoàn phí - quyết định 25/10).
 // Phòng chủ trọ gửi sẽ vào rổ hàng (source ro_hang): địa chỉ thật & SĐT chủ chỉ admin thấy.
 export const metadata: Metadata = {
-  title: "Dịch vụ lấp phòng trọ cho chủ nhà - chỉ thu phí khi có khách ký hợp đồng | NhaDat Radar",
+  title: "Dịch vụ lấp phòng trọ: khách ký mới thu phí | NhaDat Radar",
   description: "Chủ trọ, căn hộ dịch vụ, KTX còn phòng trống: Radar chụp ảnh, đăng tin, dẫn khách đã lọc tới xem. Miễn phí khảo sát, chỉ thu phí khi khách ký hợp đồng thuê.",
   alternates: { canonical: "/lap-phong" },
 };

@@ -1,10 +1,10 @@
 // Sitemap riêng cho dự án đạt chuẩn nội dung (tách khỏi sitemap-khu-vuc.xml theo SEO Audit §3.2)
-// Chỉ khai báo dự án mà trang cho phép lập chỉ mục: cùng hàm duAnDuocIndex với robots meta (lib/seo-index), đồng bộ 1:1.
+// Chỉ khai báo dự án mà trang cho phép lập chỉ mục: khaiSitemapDuAn = duAnDuocIndex của robots meta, trừ dự án sát ngưỡng (lib/seo-index).
 // 10/12/2026: đọc theo trang 1.000 dòng. Bản cũ gọi limit(2000) nhưng Supabase trả tối đa 1.000 dòng mỗi lần,
 // nên 1.380/2.380 dự án không bao giờ được xét (và đếm tin theo dự án cũng bị cắt ở 1.000 dòng).
 import { createAnonClient } from "@/lib/supabase/anon";
 import { SITE, xmlSitemap, xmlResponse, loiTamThoi, type MucSitemap } from "@/lib/sitemap";
-import { duAnDuocIndex } from "@/lib/seo-index";
+import { khaiSitemapDuAn } from "@/lib/seo-index";
 import { getAreas } from "@/lib/geo";
 import { canHoTrongQuan } from "@/lib/gia-khu-vuc";
 import { MO_TA_RIENG } from "@/lib/du-an-mo-ta";
@@ -43,7 +43,7 @@ export async function GET() {
     const muc: MucSitemap[] = [];
     for (const p of ps) {
       const moTa = MO_TA_RIENG[p.id]?.moTa ?? p.description ?? "";
-      if (duAnDuocIndex({
+      if (khaiSitemapDuAn({
         daDang: true, moTaRieng: !!MO_TA_RIENG[p.id], doDaiMoTa: moTa.trim().length,
         soTin: dem.get(p.id) || 0, soCanHoQuan: canHoTrongQuan(cay.counts, p.province, p.district).tong,
       })) {

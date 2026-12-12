@@ -19,7 +19,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { smartGeocode, LOI } from "./geo.mjs";
-import { laAnh, laVideo, lechToaDo, canonDistrictName } from "./chung.mjs";
+import { laAnh, laVideo, lechToaDo, canonDistrictName, quanTinhCu } from "./chung.mjs";
 import { cheDiaChi } from "./che-dia-chi.mjs";
 import { xaCacheTin } from "./xa-cache.mjs";
 
@@ -65,7 +65,7 @@ const tenQuan = (d) => {
 // Tên quận GHI DB + khoá lọc trùng: qua canonDistrictName như mọi nguồn khác (30/10). tenQuan trần ra "Quận Thủ Đức"
 // (EvoHome) còn HiFriendz ghi "Thành Phố Thủ Đức" -> Thủ Đức tách 3 tên trên web và phòng trùng 2 đối tác ở Thủ Đức
 // lọt lưới khoaTrung. Câu geocode vẫn dùng tenQuan (giữ cache toạ độ cũ).
-const quanChuan = (d) => { const t = tenQuan(d); return t ? canonDistrictName(t) : null; };
+const quanChuan = (d) => { const t = tenQuan(d); return t ? quanTinhCu(t)?.quan ?? canonDistrictName(t) : null; };
 const giaTrieu = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1).replace(/\.0$/, "").replace(".", ",")} triệu` : `${v.toLocaleString("vi-VN")} đ`);
 
 // ---- đọc tin cũ để giữ id / first_seen_at / toạ độ thật đã geocode --------------------------
@@ -228,7 +228,7 @@ for (const x of dsNhap) {
     description: moTa,
     price_vnd: gia,
     area_m2: dt ? Math.round(dt * 10) / 10 : null,
-    province: x.province || "Hồ Chí Minh",   // HiFriendz có cả Bình Dương / BR-VT (hifriendz-fetch.mjs)
+    province: quanTinhCu(x.district)?.tinh || x.province || "Hồ Chí Minh",   // HiFriendz có cả Bình Dương / BR-VT (hifriendz-fetch.mjs)
     district: quan,
     ward: x.ward || null,
     address: [diaChiChe, x.ward].filter(Boolean).join(", "),

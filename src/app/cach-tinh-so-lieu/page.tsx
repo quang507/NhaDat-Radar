@@ -11,7 +11,7 @@ import { HOTLINE_DISPLAY } from "@/lib/hotline";
 const NGAY_CAP_NHAT = "2026-12-06";
 
 export const metadata: Metadata = {
-  title: "Cách Radar tính số liệu giá: nguồn tin, công thức, cập nhật | NhaDat Radar",
+  title: "Cách Radar tính giá phổ biến và giá trung vị | NhaDat Radar",
   description: "Giá phổ biến, trung vị và cảnh báo giá lệch trên NhaDat Radar lấy từ nguồn nào, tính bằng công thức gì, bao lâu cập nhật một lần và những giới hạn cần biết.",
   alternates: { canonical: "/cach-tinh-so-lieu" },
   openGraph: {

@@ -8,7 +8,8 @@ export const NGUONG = {
   boLoc: 15,
   diemNeo: 40,
   duAn: 3,
-  giu: 3,    // sàn cho các trang trong GIU_INDEX
+  giu: 1,    // sàn cho các trang trong GIU_INDEX (12/12: 3 -> 1, kèm điều kiện `bu`)
+  bu: 10,    // trang GIU_INDEX ít tin phải có từ ngần này chỗ ở khác cùng quận để lấp trang
 } as const;
 
 /**
@@ -16,18 +17,51 @@ export const NGUONG = {
  * quanh ngưỡng. 2/12: /nha-dat-cho-thue/ho-chi-minh/quan-4/nha (876 lượt hiển thị, vị trí 10,8 - trang kéo hiển thị
  * nhiều nhất site) tụt còn 5 tin < ngưỡng 8 nên thành noindex. Mỗi lần lật index/noindex Google bỏ trang rồi mất
  * vài tuần mới lấy lại, nên các trang này giữ index khi còn >= NGUONG.giu tin.
+ * 12/12: từ 6/12 tin cào chỉ hiện 10 ngày và cào 3 ngày/lần, nhà nguyên căn quận 4 còn 1 tin, quận 6 còn 2 -> lại noindex.
+ * Trang ít tin giờ hiện thêm phòng trọ, căn hộ cùng quận (AreaLanding), nên sàn hạ còn 1 tin nếu quận có >= NGUONG.bu chỗ khác.
  * Cập nhật: Search Console > Hiệu suất > Trang, lấy trang loại BĐS có nhiều lượt hiển thị mà ít tin.
  */
 export const GIU_INDEX: ReadonlySet<string> = new Set([
   "/nha-dat-cho-thue/ho-chi-minh/quan-4/nha",
+  "/nha-dat-cho-thue/ho-chi-minh/quan-6/nha",
   "/nha-dat-cho-thue/ho-chi-minh/quan-binh-tan/nha",
   "/nha-dat-cho-thue/ho-chi-minh/quan-8/phong-tro",
   "/nha-dat-ban/ho-chi-minh/quan-7/nha",
 ]);
 
-/** Trang loại BĐS (tỉnh/quận + loại) có được index không - metadata và sitemap PHẢI cùng gọi hàm này. */
-export function duocIndexLoai(duongDan: string, n: number) {
-  return n >= NGUONG.loai || (GIU_INDEX.has(duongDan) && n >= NGUONG.giu);
+/** Các loại để ở: người tìm nhà thuê xem được phòng trọ, căn hộ cùng quận; mặt bằng, đất thì không. */
+const LOAI_DE_O = ["nha", "phong_tro", "can_ho"];
+type DemLoai = Record<string, { ban: number; cho_thue: number }> | undefined;
+
+/** Các loại để ở khác cùng quận, dùng để lấp trang loại BĐS ít tin. Trang mặt bằng, đất... trả về rỗng. */
+export function loaiBu(kind: string): string[] {
+  return LOAI_DE_O.includes(kind) ? LOAI_DE_O.filter((k) => k !== kind) : [];
+}
+
+/** Số chỗ ở khác cùng quận (trừ loại đang xem). */
+export function soTinBu(kinds: DemLoai, deal: "ban" | "cho_thue", kind: string): number {
+  return loaiBu(kind).reduce((s, k) => s + (kinds?.[k]?.[deal] ?? 0), 0);
+}
+
+/** Như loaiBu nhưng chỉ giữ loại đang có tin, để câu chữ không nhắc loại không có (vd phòng trọ ở trang bán). */
+export function loaiBuCoTin(kinds: DemLoai, deal: "ban" | "cho_thue", kind: string): string[] {
+  return loaiBu(kind).filter((k) => (kinds?.[k]?.[deal] ?? 0) > 0);
+}
+
+/**
+ * Sitemap đòi dư mấy tin so với ngưỡng index của trang (12/12). Số tin lên xuống mỗi ngày, trang và sitemap lại dựng ở hai
+ * thời điểm khác nhau: soát 248 URL trong sitemap thấy 11 trang đã thành noindex và 2 trang đã chuyển hướng, đều sát ngưỡng.
+ * Trang sát ngưỡng vẫn index như cũ, chỉ không khai vào sitemap. Trang trong GIU_INDEX luôn được khai khi còn index.
+ */
+export const DU_SITEMAP = 3;
+export const khaiSitemap = (n: number, nguong: number) => n >= nguong + DU_SITEMAP;
+export function khaiSitemapLoai(duongDan: string, n: number, bu = 0) {
+  return GIU_INDEX.has(duongDan) ? duocIndexLoai(duongDan, n, bu) : khaiSitemap(n, NGUONG.loai);
+}
+
+/** Trang loại BĐS (tỉnh/quận + loại) có được index không - metadata và sitemap PHẢI cùng gọi hàm này. `bu` = soTinBu của quận. */
+export function duocIndexLoai(duongDan: string, n: number, bu = 0) {
+  return n >= NGUONG.loai || (GIU_INDEX.has(duongDan) && n >= NGUONG.giu && bu >= NGUONG.bu);
 }
 
 export function robotsTheoSoTin(n: number, nguong: number) {
@@ -53,6 +87,11 @@ export const CAN_HO_QUAN_TOI_THIEU = 10;
 export function duAnDuocIndex(o: { daDang: boolean; moTaRieng: boolean; doDaiMoTa: number; soTin: number; soCanHoQuan: number }) {
   if (!o.daDang) return false;
   return o.moTaRieng || o.soTin >= NGUONG.duAn || (o.doDaiMoTa >= 200 && o.soCanHoQuan >= CAN_HO_QUAN_TOI_THIEU);
+}
+
+/** Như duAnDuocIndex nhưng trừ phần dư cho sitemap (xem DU_SITEMAP): dự án sát ngưỡng hay lật noindex thì không khai. */
+export function khaiSitemapDuAn(o: Parameters<typeof duAnDuocIndex>[0]) {
+  return duAnDuocIndex({ ...o, soTin: o.soTin - 1, soCanHoQuan: o.soCanHoQuan - DU_SITEMAP });
 }
 
 export const BO_LOC_SEO = {

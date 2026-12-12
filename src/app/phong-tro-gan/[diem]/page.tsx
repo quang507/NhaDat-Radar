@@ -5,6 +5,7 @@ import { unstable_cache } from "next/cache";
 import { createAdminDocCongKhai } from "@/lib/supabase/admin";
 import { DIEM_NEO, timDiemNeo, kmGiua, type DiemNeo } from "@/lib/diem-neo";
 import { NGUONG, robotsTheoSoTin } from "@/lib/seo-index";
+import { tieuDeDiemNeo, moTaDiemNeo } from "@/lib/tieu-de-seo";
 import { LISTING_CARD_COLS, truyVanVoiRetry } from "@/lib/cols";
 import { fmtPrice } from "@/lib/format";
 import { median } from "@/lib/gemini";
@@ -139,10 +140,10 @@ export async function generateMetadata({
   if (!d) return {};
 
   const { tongTin: n, giaTrungVi } = await layPhongQuanhDiem(diem);
-  const giaTB = giaTrungVi !== "-" ? giaTrungVi : "giá tốt";
+  const gia = giaTrungVi !== "-" ? giaTrungVi : null;
 
-  const title = `Phòng Trọ Gần ${d.ten}: ${n} Phòng Giá Từ ${giaTB} - Video Thật | Radar`;
-  const description = `Danh sách ${n} phòng trọ, căn hộ mini cho thuê gần ${d.ten} (${d.quanChinh}). Bán kính ${d.banKinhKm}km, giá từ ${giaTB}. Video thật 100%, rõ 5 khoản phí, xem phòng miễn phí qua Radar.`;
+  const title = tieuDeDiemNeo(d.ten, n, gia);
+  const description = moTaDiemNeo(d.ten, n, gia, d.banKinhKm);
 
   return {
     title,

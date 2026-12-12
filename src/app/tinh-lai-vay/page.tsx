@@ -70,13 +70,6 @@ function MortgageCalc() {
 
   return (
     <div>
-      <section className="text-center py-8">
-        <h1 className="prata text-3xl mb-3">Máy Tính Lãi Vay Mua Nhà</h1>
-        <p className="text-[var(--ink-soft)] max-w-2xl mx-auto">
-          Tính khoản thanh toán hàng tháng và xác định khả năng chi trả của bạn trước khi quyết định.
-        </p>
-      </section>
-
       <div className="grid gap-5 lg:grid-cols-[380px_1fr] items-start">
         {/* Nhập liệu */}
         <div className="card rounded-lg p-5 shadow-sm">
@@ -161,6 +154,26 @@ function MortgageCalc() {
         </div>
       </div>
 
+    </div>
+  );
+}
+
+// Next.js bắt buộc bọc useSearchParams trong Suspense với trang prerender tĩnh, và phần trong Suspense KHÔNG có trong HTML tĩnh.
+// 12/12: cả trang từng nằm trong đó nên Google tải về trang trống, không có H1. Chỉ bọc phần máy tính.
+export default function MortgagePage() {
+  return (
+    <div>
+      <section className="text-center py-8">
+        <h1 className="prata text-3xl mb-3">Máy Tính Lãi Vay Mua Nhà</h1>
+        <p className="text-[var(--ink-soft)] max-w-2xl mx-auto">
+          Tính khoản thanh toán hàng tháng và xác định khả năng chi trả của bạn trước khi quyết định.
+        </p>
+      </section>
+
+      <Suspense fallback={<div className="min-h-[640px]" aria-busy="true" />}>
+        <MortgageCalc />
+      </Suspense>
+
       <section className="mt-10">
         <h2 className="prata text-xl mb-4">Mẹo vay mua nhà</h2>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -179,14 +192,5 @@ function MortgageCalc() {
         </p>
       </section>
     </div>
-  );
-}
-
-// Next.js bắt buộc bọc useSearchParams trong Suspense với trang prerender tĩnh.
-export default function MortgagePage() {
-  return (
-    <Suspense>
-      <MortgageCalc />
-    </Suspense>
   );
 }

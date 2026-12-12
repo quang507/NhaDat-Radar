@@ -11,6 +11,7 @@ import type { Listing } from "@/lib/types";
 import ListingCard from "@/components/ListingCard";
 import SanPhongHoCTA from "@/components/SanPhongHoCTA";
 import { ldJson, SITE_URL } from "@/lib/ld";
+import { moTaDaiHoc } from "@/lib/tieu-de-seo";
 import {
   GraduationCap,
   MapPin,
@@ -40,7 +41,7 @@ export async function generateMetadata({
   if (!u) return {};
 
   const title = `Phòng Trọ Gần ĐH ${u.tenVietTat} - Video Thật, Rõ Phí | Radar`;
-  const description = `Phòng trọ, căn hộ mini gần trường ${u.ten}. Video thật 100%, rõ 5 khoản phí điện nước xe, giá từ ${u.mucGiaTB}. Hẹn xem phòng miễn phí!`;
+  const description = moTaDaiHoc(u.ten, u.mucGiaTB);
 
   return {
     title,

@@ -18,7 +18,7 @@ import PriceTrend from "@/components/PriceTrend";
 import { cheSoTin } from "@/lib/doc-quyen";
 import { tronRoHang } from "@/lib/ro-hang";
 import { ldJson, SITE_URL } from "@/lib/ld";
-import { NGUONG, robotsTheoSoTin, duocIndexLoai, BO_LOC_SEO, boLocTuSlug, TIN_MOI_TRANG, TRANG_TINH_TOI_DA, type BoLocSlug } from "@/lib/seo-index";
+import { NGUONG, robotsTheoSoTin, duocIndexLoai, loaiBu, loaiBuCoTin, soTinBu, BO_LOC_SEO, boLocTuSlug, TIN_MOI_TRANG, TRANG_TINH_TOI_DA, type BoLocSlug } from "@/lib/seo-index";
 import { DIEM_NEO } from "@/lib/diem-neo";
 import { DANH_SACH_CHUYEN_DE } from "@/lib/chuyen-de";
 import { BarChart3 } from "lucide-react";
@@ -28,6 +28,7 @@ import { cauTraLoiGia } from "@/lib/tom-tat-gia";
 import { baiLienQuanKhuVuc } from "@/lib/bai-khu-vuc";
 import { slugTinhThayThe } from "@/lib/sap-nhap";
 import { areaH1, areaTitle, ngayVN, SO_TIN_LEN_TIEU_DE } from "@/lib/tieu-de-khu-vuc";
+import { vuaDai } from "@/lib/tieu-de-seo";
 export { areaH1, areaTitle, SO_TIN_LEN_TIEU_DE };
 
 type Deal = "ban" | "cho_thue";
@@ -102,7 +103,7 @@ export async function areaMeta(
     const { total } = await layTinBoLoc(deal, r.province, r.district, kind, boLocSlug);
     const so = total.toLocaleString("vi-VN");
     const whereShort = tenKhuVucGon(r.district);
-    const title = `Phòng trọ ${whereShort} ${boLocCfg.nhan} - ${so} phòng trống, cập nhật ${ngayVN()} | NhaDat Radar`;
+    const title = `Phòng trọ ${whereShort} ${boLocCfg.nhan} - ${so} phòng trống | Radar`;
     const description = `${so} ${what} ${boLocCfg.nhan} cho thuê tại ${where}: ảnh thật, 5 khoản phí minh bạch, hẹn xem miễn phí hằng ngày.`;
     return {
       title,
@@ -117,15 +118,22 @@ export async function areaMeta(
   const so = n.toLocaleString("vi-VN");
   // 10/12: mô tả cũ 175-207 ký tự (Google cắt ở ~155) và ghi "video quay thật 100%" cho cả trang có tin cào không video.
   const noiNgan = r.district ? tenKhuVucGon(r.district) : r.province;
-  const description = deal === "cho_thue" && !kind
+  // 12/12: trang loại BĐS còn 1-4 tin thì mô tả "1 tin cho thuê nhà" không ai muốn bấm; nói luôn số chỗ khác cùng quận có trên trang
+  const bu = kind && r.district ? soTinBu(r.area.districts[r.district]?.kinds, deal, kind) : 0;
+  const itTin = !!kind && n < NGUONG.loai && bu >= NGUONG.bu;
+  const moTaItTin = itTin
+    ? `${deal === "ban" ? "Mua" : "Thuê"} ${what} ${noiNgan}, cùng ${bu.toLocaleString("vi-VN")} ${loaiBuCoTin(r.area.districts[r.district!]?.kinds, deal, kind!).map((k) => (PROP[k] || k).toLowerCase()).join(", ")} khác cùng khu vực. Giá và nguồn từng tin, cập nhật hằng ngày.`
+    : null;
+  const description = moTaItTin ? moTaItTin : deal === "cho_thue" && !kind
     ? `Thuê nhà ${noiNgan}: ${so} phòng trọ, căn hộ, nhà nguyên căn đang trống. Xem rõ 5 khoản phí, hẹn xem miễn phí qua Zalo Radar.`
     : deal === "cho_thue" && (kind === "phong_tro" || kind === "can_ho")
     ? `${so} ${kind === "can_ho" ? "căn hộ dịch vụ, studio" : "phòng trọ"} ${noiNgan} đang trống: giá, 5 khoản phí (điện, nước, xe, dịch vụ), nhiều phòng có video. Hẹn xem miễn phí qua Radar.`
     : `${so} tin ${hanhDong} ${what} ${noiNgan}, cập nhật hằng ngày: giá theo m², cảnh báo giá lệch và nguồn của từng tin.`;
-  const duocIndex = kind ? duocIndexLoai(basePath, n) : n >= (r.district ? NGUONG.quan : NGUONG.tinh);
+  const duocIndex = kind ? duocIndexLoai(basePath, n, bu) : n >= (r.district ? NGUONG.quan : NGUONG.tinh);
   // 2/12 (Search Console): mọi trang khu vực dùng chung một câu mô tả dài ~200 ký tự (Google cắt), không có con số nào
   // ngoài số tin. Đưa giá phổ biến + trung vị thật vào mô tả; đọc cùng cache với thân trang nên không thêm truy vấn.
   const moTaCoGia = await (async () => {
+    if (moTaItTin) return null;
     if (deal === "cho_thue" && (kind === "phong_tro" || kind === "can_ho" || !kind)) return null;   // nhóm này có câu mô tả riêng
     try {
       const { data } = await layTinKhuVuc(deal, r.province, r.district, kind ?? null);
@@ -353,7 +361,8 @@ export default async function AreaLanding({
   // ---- Số liệu thị trường (thật) ----
   const prices = rows.map((x) => x.price_vnd).filter((v): v is number => !!v && v > 0);
   const ppm2 = rows.map((x) => Number(x.price_per_m2)).filter((v) => v > 0);
-  const p25 = percentile(prices, 25), p75 = percentile(prices, 75), medPrice = median(prices), medPpm2 = median(ppm2);
+  // 12/12: dưới 3 tin có giá thì không gọi là "giá phổ biến" (trang 1 tin từng hiện "15 triệu - 15 triệu")
+  const p25 = percentile(prices, 25), p75 = percentile(prices, 75), medPrice = prices.length >= 3 ? median(prices) : null, medPpm2 = median(ppm2);
   const byKind = new Map<string, number[]>();
   for (const x of rows) { if (x.price_vnd) { const a = byKind.get(x.kind) ?? []; a.push(x.price_vnd); byKind.set(x.kind, a); } }
   const kindStats = [...byKind.entries()].map(([k, arr]) => ({ kind: k, n: arr.length, med: median(arr)! })).filter((s) => s.n >= 3).sort((a, b) => b.n - a.n).slice(0, 4);
@@ -385,6 +394,12 @@ export default async function AreaLanding({
   // tin độc quyền hiện ở dải riêng đầu danh sách (chỉ ở trang 1 chưa phân trang) -> loại khỏi list thường cho khỏi lặp
   const idsDocQuyen = trang === 1 ? new Set(locDocQuyen(hienRows, 6).map((t) => t.id)) : new Set<string>();
   const show = trang === 1 ? hienRows.filter((r) => !idsDocQuyen.has(r.id)).slice(0, TIN_MOI_TRANG) : hienRows;
+  // 12/12: trang loại BĐS ít tin (nhà nguyên căn quận 4 còn 1 tin) hiện thêm chỗ ở khác cùng quận. Đọc chung cache với trang quận.
+  const soBu = kind && district ? soTinBu(area.districts[district]?.kinds, deal, kind) : 0;
+  const tinBu = kind && district && trang === 1 && !boLocSlug && total < NGUONG.loai && soBu > 0
+    ? (((await layTinKhuVuc(deal, province, district, null)).hien ?? []) as Listing[])
+      .filter((x) => loaiBu(kind).includes(x.kind)).slice(0, 12).map(cheSoTin)
+    : [];
   const baseUrl = areaPath(deal, province, district, kind);
   const coPhanTrangTinh = deal === "cho_thue" && !!district && !!kind && !boLocSlug;
   const searchHref = `/search?deal=${deal}&province=${encodeURIComponent(province)}${district ? `&district=${encodeURIComponent(district)}` : ""}${kind ? `&kind=${kind}` : ""}`;
@@ -460,7 +475,7 @@ export default async function AreaLanding({
 
       <h1 className="prata text-2xl md:text-3xl">{h1}</h1>
       <p className="text-sm text-[var(--ink-soft)] mt-1">
-        Hiện có <b>{total.toLocaleString("vi-VN")}</b> tin {deal === "ban" ? "bán" : "cho thuê"} tại {where}
+        Hiện có <b>{total.toLocaleString("vi-VN")}</b> tin {deal === "ban" ? "bán" : "cho thuê"}{kindWord ? ` ${kindWord.toLowerCase()}` : ""} tại {where}
         {newToday ? <> · <b className="text-emerald-600">{newToday} tin mới hôm nay</b></> : null}
         {" "}· tổng hợp từ {sources.length} nguồn, cập nhật hằng ngày.
       </p>
@@ -601,8 +616,8 @@ export default async function AreaLanding({
         </section>
       ) : null}
 
-      {/* Danh sách tin */}
-      <section className="mt-6">
+      {/* Danh sách tin. 12/12: mọi tin đã nằm ở dải xác minh phía trên thì bỏ khối này, tránh câu "Chưa có tin nào" */}
+      {(show.length > 0 || idsDocQuyen.size === 0) && <section className="mt-6">
         <div className="flex items-baseline justify-between gap-3 mb-3">
           <h2 className="font-bold">Tin {deal === "ban" ? "bán" : "cho thuê"} mới nhất tại {where}</h2>
           <Link href={searchHref} rel="nofollow" className="text-sm text-brand font-semibold">Xem tất cả {total.toLocaleString("vi-VN")} tin + bộ lọc ›</Link>
@@ -634,7 +649,17 @@ export default async function AreaLanding({
         ) : total > show.length ? (
           <div className="mt-4 text-center"><Link href={searchHref} rel="nofollow" className="btn">Xem thêm {(total - show.length).toLocaleString("vi-VN")} tin</Link></div>
         ) : null}
-      </section>
+      </section>}
+
+      {tinBu.length > 0 && district && (
+        <section className="mt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-3">
+            <h2 className="font-bold">{loaiBuCoTin(area.districts[district]?.kinds, deal, kind!).map((k, i) => (i ? (PROP[k] || k).toLowerCase() : PROP[k] || k)).join(", ")} khác ở {tenKhuVucGon(district)}</h2>
+            <Link href={areaPath(deal, province, district)} className="text-sm text-brand font-semibold">Xem tất cả tin {deal === "ban" ? "bán" : "cho thuê"} {tenKhuVucGon(district)} ›</Link>
+          </div>
+          <div className="flex flex-col gap-3">{tinBu.map((x) => <ListingRow key={x.id} x={x} />)}</div>
+        </section>
+      )}
 
       {/* Khối kích hoạt Lead: Săn nhà / phòng hộ qua Zalo */}
       <SanPhongHoCTA
@@ -706,7 +731,8 @@ export async function hubMeta(deal: Deal) {
     const { counts } = await getAreas();
     const total = Object.values(counts).reduce((s, c) => s + (c[deal] || 0), 0);
     const so = total.toLocaleString("vi-VN");
-    const title = `${dealWord} nhà đất toàn quốc - ${so} tin cập nhật ${ngayVN()} | NhaDat Radar`;
+    const dau = `${dealWord} nhà đất toàn quốc - ${so} tin`;
+    const title = vuaDai([`${dau}, cập nhật ${ngayVN()} | Radar`, `${dau} | Radar`]);
     const description = `${so} tin ${deal === "ban" ? "bán" : "cho thuê"} nhà đất, phòng trọ, căn hộ trên toàn quốc. Tổng hợp theo tỉnh, quận/huyện, loại bất động sản, giá thật và hỗ trợ xem nhà miễn phí.`;
     return {
       title,

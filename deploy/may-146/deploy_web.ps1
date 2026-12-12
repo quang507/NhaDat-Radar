@@ -54,6 +54,7 @@ function XoaCacheCloudflare() {
 
 if ($XoaCache) { if (XoaCacheCloudflare) { exit 0 } else { exit 1 } }
 
+$daLen = $false
 $mutex = New-Object System.Threading.Mutex($false, 'Global\RadarWebDeploy')
 if (-not $mutex.WaitOne(0)) { exit 0 }
 try {
@@ -132,6 +133,7 @@ try {
     Set-Content -Path $tepDaDeploy -Value $moi -Encoding ASCII
     Remove-Item $tepLoi, $tepCho -ErrorAction SilentlyContinue
     if (Test-Path "$repo\.next-prev") { Remove-Item "$repo\.next-prev" -Recurse -Force }
+    $daLen = $true
     $cf = if (XoaCacheCloudflare) { ' Da xoa cache Cloudflare.' } else { ' CHUA xoa cache Cloudflare (xem deploy.log).' }
     BaoTelegram ('Deploy web 146 xong: ' + $moi.Substring(0, 7) + ' (build ' + $giay + 's).' + $cf)
   } else {
@@ -149,4 +151,11 @@ try {
   }
 } finally {
   $mutex.ReleaseMutex() | Out-Null
+}
+
+# Mo truoc cac trang trong sitemap khu vuc (12/12/2026): deploy xoa het cache nen nguoi mo dau tien phai cho 1-11 giay.
+# Chay sau khi nha khoa; loi o day khong anh huong ban vua len. Gioi han thoi gian nam trong mo-truoc.mjs.
+if ($daLen) {
+  $ra = node "$repo\deploy\may-146\mo-truoc.mjs"
+  Ghi ('mo truoc trang: ' + ($ra | Select-Object -Last 1))
 }

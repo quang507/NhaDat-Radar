@@ -12,12 +12,12 @@ import { TrendingUp, ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Nên Thuê Hay Mua Nhà? Bảng Tỷ Suất Cho Thuê Theo Quận | NhaDat Radar",
+  title: "Nên thuê hay mua nhà? Tỷ suất cho thuê theo quận | Radar",
   description: "Phân tích bài toán tài chính nên thuê hay mua nhà, so sánh tỷ suất lợi nhuận cho thuê (rental yield) và dòng tiền đầu tư tại các quận TP.HCM và Hà Nội.",
   alternates: { canonical: "/thue-hay-mua" },
   openGraph: {
     type: "website",
-    title: "Nên Thuê Hay Mua Nhà? Bảng Tỷ Suất Cho Thuê Theo Quận | NhaDat Radar",
+    title: "Nên thuê hay mua nhà? Tỷ suất cho thuê theo quận | Radar",
     description: "Bảng tỷ suất sinh lời cho thuê theo từng quận huyện trên NhaDat Radar.",
     url: `${SITE_URL}/thue-hay-mua`,
   },

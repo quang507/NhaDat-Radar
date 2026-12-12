@@ -4,8 +4,8 @@ import { CircleDollarSign, Megaphone, Handshake } from "lucide-react";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Đăng Bán & Cho Thuê Bất Động Sản Tiếp Cận Khách Thật | NhaDat Radar",
-  description: "Đăng tin bán nhà đất, căn hộ hoàn toàn miễn phí trên NhaDat Radar. Tiếp cận hàng nghìn người mua và thuê thật mỗi ngày, định giá AI hỗ trợ chốt nhanh.",
+  title: "Đăng tin bán, cho thuê nhà đất miễn phí | NhaDat Radar",
+  description: "Đăng tin bán hoặc cho thuê nhà đất, căn hộ miễn phí trên NhaDat Radar. Xem giá phổ biến của khu vực và thử công cụ định giá trước khi đăng.",
   alternates: { canonical: "/ban" },
 };
 

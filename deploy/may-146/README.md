@@ -96,6 +96,15 @@ Zone Resources: **Include** / **Specific zone** / `nhadatradar.com`; không đ�
 được DNS hay cấu hình. Quyền Zone Read để script tự tìm Zone ID; thiếu quyền đó thì script hỏi tay (Zone ID ở cột phải trang Overview). Kiểm web: gọi URL kèm `?kt=<số bất kỳ>` là hỏi thẳng máy 146, gọi URL sạch là bản
 Cloudflare đang phát (xem `cf-cache-status` và `Age`).
 
+## Mở trước trang sau deploy (12/12/2026)
+
+Deploy xoá cache của Next lẫn Cloudflare nên người (hay Googlebot) mở một trang đầu tiên phải chờ máy dựng: soát 246 trang ngày
+12/12 có 25 trang quá 3 giây, chậm nhất 11,5 giây. Cuối `deploy_web.ps1` chạy `deploy/may-146/mo-truoc.mjs`: gọi lần lượt các trang
+trong `sitemap-khu-vuc.xml` (khoảng 300 trang, 2 trang một lúc, tối đa 20 phút) rồi ghi một dòng `mo truoc trang:` vào `deploy.log`.
+
+- Không gọi trang dự án (hơn 600 trang) để đỡ tốn CPU và băng thông Supabase. Trang khu vực đọc lại bản chụp ở kho đọc bên dưới.
+- Chạy tay: `node C:/radar-web/NhaDat-Radar/deploy/may-146/mo-truoc.mjs`
+
 ## Gom deploy và kho đọc Supabase (6/12/2026)
 
 Bối cảnh: 3/12/2026 Supabase khoá cả dự án vì vượt 5 GB egress gói Free. Phần lớn egress là trang công khai đọc lại cùng dữ liệu,

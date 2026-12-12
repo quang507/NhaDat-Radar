@@ -5,7 +5,7 @@ import { DON_VI } from "@/lib/don-vi";
 
 export const metadata: Metadata = {
   title: "Chính sách bảo mật thông tin | NhaDat Radar",
-  description: "Chính sách bảo mật và quyền riêng tư của NhaDat Radar. Cam kết bảo vệ dữ liệu người dùng theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, minh bạch về AI và cookie đối tác.",
+  description: "Chính sách bảo mật của NhaDat Radar theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15: dữ liệu thu thập, cookie, dùng AI và bên thứ ba nhận dữ liệu.",
   alternates: { canonical: "/chinh-sach-bao-mat" },
 };
 

@@ -50,6 +50,8 @@ const nextConfig = {
       { source: "/nha-dat-cho-thue/tp-ho-chi-minh/:path*", destination: "/nha-dat-cho-thue/ho-chi-minh/:path*", permanent: true },
       { source: "/nha-dat-ban/tp-hcm/:path*", destination: "/nha-dat-ban/ho-chi-minh/:path*", permanent: true },
       { source: "/nha-dat-ban/tp-ho-chi-minh/:path*", destination: "/nha-dat-ban/ho-chi-minh/:path*", permanent: true },
+      // 12/12: một nguồn phòng từng ghi "Quận Dĩ An, Hồ Chí Minh" nên Dĩ An có hai trang trùng tiêu đề (bộ nhập đã sửa, quanTinhCu)
+      { source: "/nha-dat-cho-thue/ho-chi-minh/quan-di-an/:path*", destination: "/nha-dat-cho-thue/binh-duong/tp-di-an/:path*", permanent: true },
       // 5/11: ảnh/video rổ hàng không còn đi qua Vercel (vượt Fast Origin Transfer, bị khoá 4/11). URL /m cũ (HTML
       // còn cache, Google Images, link đã share) chuyển hướng ở edge về máy chủ đối tác - redirect không tốn origin
       // transfer. Query (?alt=media&token=..) Next tự giữ nguyên. Tiền tố phải khớp NGUON trong crawler/che-media.mjs.

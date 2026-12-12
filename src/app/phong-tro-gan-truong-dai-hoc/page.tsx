@@ -5,8 +5,8 @@ import { ldJson, SITE_URL } from "@/lib/ld";
 import { GraduationCap, MapPin, DollarSign, ChevronRight, Compass, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Phòng Trọ Gần Các Trường Đại Học Tại TP.HCM - Giá Rẻ, Chính Chủ | Radar Nhà Đất",
-  description: "Tổng hợp danh sách phòng trọ, căn hộ mini, studio giá rẻ cho sinh viên gần các trường Đại học lớn tại TP.HCM: HUTECH, Bách Khoa, UEH, Tôn Đức Thắng, Sư Phạm Kỹ Thuật, Văn Lang... Cập nhật liên tục, có kiểm duyệt.",
+  title: "Phòng trọ gần trường đại học TP.HCM theo từng trường | Radar",
+  description: "Phòng trọ, căn hộ mini, studio cho sinh viên gần HUTECH, Bách Khoa, UEH, Tôn Đức Thắng, Văn Lang và các trường khác ở TP.HCM, kèm giá thuê từng khu.",
   alternates: {
     canonical: "/phong-tro-gan-truong-dai-hoc",
   },

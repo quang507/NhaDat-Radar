@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dsQuanBaoCao, layBaoCao, thangNay, trieu, TINH_BAO_CAO, type BaoCao } from "@/lib/bao-cao-gia";
 import { BAI_VIET, type BaiViet, tieuDeTrangBai, moTaTrangBai } from "@/lib/bai-viet";
+import { tieuDeBaoCao, moTaBaoCao } from "@/lib/tieu-de-seo";
 import { tenKhuVucGon } from "@/lib/format";
 import { areaPath } from "@/lib/slug";
 import { ldJson, SITE_URL } from "@/lib/ld";
@@ -37,9 +38,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const bc = await layBaoCao(q.quan);
     const ten = tenKhuVucGon(q.quan);
     return {
-      title: `Giá thuê phòng trọ ${ten} tháng ${thang}/${nam}${bc ? `: phổ biến quanh ${trieu(bc.trungVi)}` : ""} | NhaDat Radar`,
+      title: tieuDeBaoCao(ten, thang, nam, bc ? trieu(bc.trungVi) : null),
       description: bc
-        ? `Giá thuê phòng trọ ${ten} tháng ${thang}/${nam}: phổ biến ${trieu(bc.p25)} - ${trieu(bc.p75)}/tháng, trung vị ${trieu(bc.trungVi)}, từ ${bc.n.toLocaleString("vi-VN")} phòng đang cho thuê. Giá theo diện tích, phường rẻ nhất, xu hướng 30 ngày.`
+        ? moTaBaoCao(ten, thang, nam, { p25: trieu(bc.p25), p75: trieu(bc.p75), trungVi: trieu(bc.trungVi), n: bc.n })
         : `Giá thuê phòng trọ ${ten} tháng ${thang}/${nam} từ dữ liệu NhaDat Radar.`,
       alternates: { canonical: `/tin-tuc/${slug}` },
       openGraph: {

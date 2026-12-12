@@ -1,6 +1,7 @@
 // Tiêu đề và H1 trang khu vực (/nha-dat-ban, /nha-dat-cho-thue). Tách khỏi AreaLanding 10/12 để test được không cần Supabase.
 import { PROP, tenKhuVucGon } from "./format";
 import { DEAL_WORD } from "./slug";
+import { vuaDai } from "./tieu-de-seo";
 
 type Deal = "ban" | "cho_thue";
 
@@ -18,7 +19,8 @@ export function areaH1(deal: Deal, province: string, district: string | null, n:
   // H1 cũ làm Google chọn trang con /nha (1 tin) thay cho trang quận (86 tin).
   if (deal === "cho_thue" && !kind) return `Thuê nhà ${where}: phòng trọ, căn hộ, nhà nguyên căn - ${so} tin`;
   const what = kind ? (PROP[kind] || kind).toLowerCase() : "nhà đất";
-  return `${DEAL_WORD[deal]} ${what} ${where} - ${so} tin`;
+  // 12/12: cùng luật với areaTitle, "1 tin" trên H1 làm trang trông trống; số tin vẫn ghi ở dòng ngay dưới
+  return `${DEAL_WORD[deal]} ${what} ${where}${n >= SO_TIN_LEN_TIEU_DE ? ` - ${so} tin` : ""}`;
 }
 export function areaTitle(deal: Deal, province: string, district: string | null, n: number, kind?: string | null) {
   const where = district ? tenKhuVucGon(district) : province;
@@ -32,10 +34,12 @@ export function areaTitle(deal: Deal, province: string, district: string | null,
   // trống. Chỉ khoe số tin khi đủ nhiều, và giữ tiêu đề trong khoảng 60 ký tự Google hiện được.
   const so = n >= SO_TIN_LEN_TIEU_DE ? n.toLocaleString("vi-VN") : null;
   if (deal === "cho_thue" && !kind) {
-    return so ? `Thuê nhà ${where} - ${so} phòng trọ, căn hộ, nhà trống | Radar` : `Thuê nhà ${where}: phòng trọ, căn hộ, nhà nguyên căn | Radar`;
+    return so ? `Thuê nhà ${where} - ${so} phòng trọ, căn hộ, nhà trống | Radar`
+      : vuaDai([`Thuê nhà ${where}: phòng trọ, căn hộ, nhà nguyên căn | Radar`, `Thuê nhà ${where}: phòng trọ, căn hộ, nhà | Radar`]);
   }
   const what = kind ? (PROP[kind] || kind).toLowerCase() : "nhà đất";
-  return `${DEAL_WORD[deal]} ${what} ${where}${so ? ` - ${so} tin` : ""}, cập nhật ${ngayVN()} | Radar`;
+  const dau = `${DEAL_WORD[deal]} ${what} ${where}${so ? ` - ${so} tin` : ""}`;
+  return vuaDai([`${dau}, cập nhật ${ngayVN()} | Radar`, `${dau} | Radar`, dau]);
 }
 /** Dưới mức này tiêu đề không ghi số tin ("1 tin", "3 tin" làm khách bỏ qua kết quả). */
 export const SO_TIN_LEN_TIEU_DE = 20;

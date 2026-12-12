@@ -7,12 +7,12 @@ import ValuationClient from "./ValuationClient";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "AI Định Giá Bất Động Sản - Tham Khảo Giá Thị Trường | NhaDat Radar",
+  title: "Định giá nhà đất bằng AI theo giá thị trường | NhaDat Radar",
   description: "Công cụ định giá nhà đất tham khảo ứng dụng AI: so sánh tức thì với dữ liệu thị trường theo quận, diện tích, mặt tiền, số tầng và vị trí tại Hà Nội & TP.HCM.",
   alternates: { canonical: "/dinh-gia" },
   openGraph: {
     type: "website",
-    title: "AI Định Giá Bất Động Sản - Tham Khảo Giá Thị Trường | NhaDat Radar",
+    title: "Định giá nhà đất bằng AI theo giá thị trường | NhaDat Radar",
     description: "Công cụ định giá nhà đất tham khảo ứng dụng AI: so sánh giá thị trường theo quận, diện tích, vị trí.",
     url: `${SITE_URL}/dinh-gia`,
   },

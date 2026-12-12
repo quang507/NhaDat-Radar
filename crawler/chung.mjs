@@ -66,6 +66,15 @@ export function canonDistrictName(d) {
   s = s.replace(/^Quận\s+0?(\d{1,2})$/, "Quận $1");             // "Quận 07" -> "Quận 7"
   return s;
 }
+// Có nguồn ghi Dĩ An, Vũng Tàu... theo địa giới 2025 (thuộc TP.HCM) và không ghi tỉnh. DB Radar dùng tỉnh CŨ như các nguồn khác.
+// 12/12: 22 phòng "Quận Dĩ An, Hồ Chí Minh" đẻ ra trang khu vực trùng với "TP. Dĩ An, Bình Dương".
+const TP_TINH_CU = { "Dĩ An": "Bình Dương", "Thuận An": "Bình Dương", "Thủ Dầu Một": "Bình Dương", "Bến Cát": "Bình Dương", "Tân Uyên": "Bình Dương", "Vũng Tàu": "Bà Rịa - Vũng Tàu", "Bà Rịa": "Bà Rịa - Vũng Tàu" };
+/** "Quận Dĩ An" | "Dĩ An" | "TP. Dĩ An" -> { quan: "TP. Dĩ An", tinh: "Bình Dương" }; quận khác -> null */
+export function quanTinhCu(d) {
+  const ten = canonDistrictName(String(d || "")).replace(/^(Quận|TP\.|Thị xã) /, "");
+  return Object.hasOwn(TP_TINH_CU, ten) ? { quan: "TP. " + ten, tinh: TP_TINH_CU[ten] } : null;
+}
+
 export function canonDistrict(raw) {
   const s = (raw || "").trim();
   if (!s) return { district: null, wardHint: null };

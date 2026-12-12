@@ -39,7 +39,7 @@ test("dự án: metadata và sitemap cùng gọi duAnDuocIndex, sitemap đọc t
   const trang = doc("src/app/projects/[id]/page.tsx");
   const sm = doc("src/app/sitemap-du-an.xml/route.ts");
   expect(trang).toContain("duAnDuocIndex({");
-  expect(sm).toContain("duAnDuocIndex({");
+  expect(sm).toContain("khaiSitemapDuAn({");   // duAnDuocIndex trừ phần dư (lib/seo-index)
   expect(sm).not.toMatch(/\.limit\(\d+\)/);
   expect(sm).toContain(".range(tu, den)");
   // trang hiện khối giá quận khi có số liệu, thanh mục có mục tương ứng
@@ -123,6 +123,7 @@ test("trang khu vực: tiêu đề không khoe số tin nhỏ, trang quận cho 
   expect(quan.length).toBeLessThanOrEqual(65);
   expect(areaTitle("cho_thue", "Hồ Chí Minh", "Quận 4", SO_TIN_LEN_TIEU_DE - 1, null)).not.toMatch(/\d+ phòng/);
   expect(areaH1("cho_thue", "Hồ Chí Minh", "Quận 4", 86, null).startsWith("Thuê nhà ")).toBe(true);
+  expect(areaH1("cho_thue", "Hồ Chí Minh", "Quận 4", 1, "nha")).not.toContain("1 tin");
 });
 
 test("mô tả meta bài viết không quá 155 ký tự, không gạch dài, trỏ đúng bài", async () => {
