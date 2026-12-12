@@ -25,6 +25,7 @@ import { taoKhoHoiThoai, themTin } from "./zalo-hoi-thoai.mjs";
 import { laBaiMoiGioiTimHang, SYS_MG, timCanChoMoiGioi, soanTinHopTac, khoaTrung, coTenDuAn, nhuCauMoiGioi, duocMoi, laYeuCauDung, taoSoChan } from "./san-moi-gioi.mjs";
 import { taiAnhTam, taiAnhChoAI } from "./zalo-anh.mjs";
 import { taoCongGui, trongGioIm } from "./zalo-gui.mjs";
+import { taoTraLoiNhom } from "./nhom-rieng-tra-loi.mjs";
 
 // Zalo cá nhân của chủ: bot bỏ qua tin từ số này (không coi là khách, không tự trả lời)
 const CHU_UID = process.env.ZALO_ADMIN_UID || "199426642744249709";
@@ -128,6 +129,7 @@ const chayCli = (args) => new Promise((resolve, reject) =>
 const khoHoiThoai = taoKhoHoiThoai({ sb });
 const congGui = taoCongGui({ cli: chayCli });
 const soChan = taoSoChan({ sb });
+const traLoiNhom = taoTraLoiNhom({ cong: congGui, chuUid: CHU_UID });   // người nhắn trong nhóm của Radar
 // EvoHome: lượt quét gần nhất ghi lại file này (ro-hang chạy cùng thư mục trên máy 146)
 const lucQuetEvo = () => { try { return statSync("crawler/private/evohome.json").mtimeMs; } catch { return null; } };
 const tuVan = taoTuVan({
@@ -592,11 +594,12 @@ async function sanKhachGroup({ msgId, cliMsgId, groupId, senderId, senderName, t
     }
   }
 
-  // Bước 2: Rep ngắn vào group kèm mention
-  try {
+  // Bước 2: Rep ngắn vào group kèm mention. Trước 13/12 lệnh này luôn lỗi nên chưa từng gửi; nay gửi được
+  // nhưng để TẮT, vì tự nhắn vào nhóm của người khác dễ bị đuổi: ZALO_REP_NHOM_KHAC=1 mới bật
+  if (process.env.ZALO_REP_NHOM_KHAC === "1") try {
     const mentionSpec = `0:${senderId}:${senderName.length + 1}`;
-    await congGui.gui(groupId, repNhom, { loai: "khach_tu_dong", type: "1", mention: mentionSpec });
-    console.log(`  ✓ Đã rep nhóm cho ${senderName}`);
+    const r = await congGui.gui(groupId, repNhom, { loai: "khach_tu_dong", type: "1", mention: mentionSpec });
+    console.log(r.ok ? `  ✓ Đã rep nhóm cho ${senderName}` : `  (rep nhóm lỗi: ${r.loi || r.lyDo})`);
   } catch (e) {
     console.error("  (rep nhóm lỗi:", e.message, ")");
   }
@@ -732,6 +735,13 @@ function startListener() {
     }
     if (isSelf) return;
     if (BO_QUA_NHOM.has(String(fromId))) return;
+    const nhomNha = thongTinNhom.get(String(fromId));
+    if (nhomNha?.loai === "nha_minh") {
+      const kieu = kieuTin(msgType0, laAnh, text);
+      if (d.uidFrom && String(d.uidFrom) !== CHU_UID && kieu !== "khac")
+        traLoiNhom.nhan({ nhom: nhomNha, uid: String(d.uidFrom), ten: d.dName || d.sender?.name || d.displayName || d.name || "bạn", chu: text, kieu });
+      return;
+    }
     if (!text) return;
 
     // 26/11: Tắt lấy tin BĐS từ nhóm Zalo lên web (tránh môi giới spam trùng lặp & làm đầy ổ cứng máy 146).

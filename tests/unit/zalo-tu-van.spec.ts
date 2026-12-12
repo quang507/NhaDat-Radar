@@ -103,7 +103,7 @@ test("cổng gửi: hỗ trợ gửi tin nhóm có mention và thả tim (react)
     type: "1",
     mention: "0:user_456:9",
   });
-  expect(cacLenh).toContainEqual(["msg", "send", "-t", "1", "--mention", "0:user_456:9", "group_123", "@Tuấn Anh Em vừa nhắn riêng á"]);
+  expect(cacLenh).toContainEqual(["msg", "send", "-t", "1", "group_123", "@Tuấn Anh Em vừa nhắn riêng á", "--mention", "0:user_456:9"]);
 
   // 2. Thả tim tin nhắn
   await cong.react("msg_999", "group_123", "/-heart", { type: "1", cliMsgId: "cli_888" as any });

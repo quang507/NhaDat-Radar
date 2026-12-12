@@ -104,10 +104,11 @@ export function taoCongGui({ cli, now = () => Date.now(), ngu = (ms) => new Prom
       // ghi sổ TRƯỚC khi gửi: tiếng vọng có thể về trước khi CLI trả kết quả
       soGui.set(thread, [...(soGui.get(thread) || []), { chu, luc: now() }]);
       try {
-        const args = ["msg", "send", "-t", String(options.type || "0")];
+        // --mention nhận nhiều giá trị nên phải đứng CUỐI, đặt trước là nó nuốt luôn mã nhóm và nội dung
+        const args = ["msg", "send", "-t", String(options.type || "0"), thread, text];
         if (options.mention) args.push("--mention", options.mention);
-        args.push(thread, text);
-        await cli(args);
+        const out = String(await cli(args) ?? "");
+        if (out.includes("✗")) throw new Error(out.replace(/\u001b\[[0-9;]*m/g, "").trim().slice(0, 200));   // CLI báo lỗi mà vẫn thoát mã 0
       } catch (e) {
         traCho();
         return { ok: false, lyDo: "loi_cli", loi: e.message };
