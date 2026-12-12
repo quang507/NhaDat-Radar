@@ -66,7 +66,7 @@ console.log(`✓ Đã chuyển sang 'gone': ${markGone} tin`);
 const hardCutoff = new Date(Date.now() - 45 * 24 * 3600 * 1000).toISOString();
 const gonePurgeCutoff = new Date(Date.now() - 21 * 24 * 3600 * 1000).toISOString();
 const MO = { status: "gone", description: null, images: [], amenities: [], specs: null, embedding: null,
-  address: null, contact_phone: null, phone_masked: null, poster_reasons: null };
+  address: null, contact_phone: null, phone_masked: null, poster_reasons: [] };   // poster_reasons là cột NOT NULL, để null thì cả lệnh hỏng
 const conNang = "description.not.is.null,images.neq.{}";   // chưa thành dòng mộ -> khỏi ghi lại mỗi lượt
 let soMo = 0;
 for (const loc of [
