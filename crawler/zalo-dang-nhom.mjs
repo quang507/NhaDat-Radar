@@ -17,10 +17,14 @@
 //                  "kind": ["phong_tro", "can_ho"], "gia": [3, 5] } ] }   (kind bỏ trống = phòng trọ + căn hộ;
 //                  gia = khoảng giá triệu/tháng cho nhóm chia theo mức giá, null = không chặn)
 //    Chỉ nhóm "thue" / "ca_hai" có khu_vuc mới được đăng. "ban" và "chua_xep": bot chỉ đọc.
+//    "nha_minh" = nhóm của Radar (12/12/2026): 3 bài/ngày, mỗi bài một cụm khu, 2-4 phòng đã kiểm còn trống
+//                  (crawler/nhom-rieng.mjs). Không tính vào trần ngày, vẫn theo khoảng cách 15 phút và tạm dừng 24 giờ.
+//                  Đổi giờ đăng: thêm "gio": ["11:30", "17:30", "20:00"] vào nhóm.
 //
 //  Chạy:
 //    node --env-file=.env.local crawler/zalo-dang-nhom.mjs           một lượt (systemd timer gọi)
 //    node --env-file=.env.local crawler/zalo-dang-nhom.mjs --thu     xem sẽ đăng gì, KHÔNG gửi
+//    node --env-file=.env.local crawler/zalo-dang-nhom.mjs --thu-rieng   xem bài mẫu cho nhóm của Radar, KHÔNG gửi
 //    node --env-file=.env.local crawler/zalo-dang-nhom.mjs nhom      liệt kê nhóm acc đang ở, thêm nhóm
 //                                                                    mới vào file cấu hình ("chua_xep")
 // ============================================================================
@@ -31,6 +35,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { baoTelegram } from "./bao-telegram.mjs";
+import { CUM, GIO_DANG, TOI_THIEU, chonCum, chonPhong, khungDenHan, laAnh, soanBai } from "./nhom-rieng.mjs";
+import { kiemConPhong } from "./zalo-tro-ly.mjs";
 
 const chay = promisify(execFile);
 const CLI = process.env.ZALO_CLI || "zalo-agent";
@@ -44,6 +50,8 @@ const HOTLINE = "0387365020";            // = src/lib/hotline.ts
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL && !/localhost|127\.0\.0\.1/.test(process.env.NEXT_PUBLIC_SITE_URL)
   ? process.env.NEXT_PUBLIC_SITE_URL : "https://nhadatradar.com").replace(/\/$/, "");
 const TINH = ["Hồ Chí Minh", "Bình Dương", "Bà Rịa - Vũng Tàu"];
+
+const loiNhomRoi = /không tồn tại|khong ton tai|không có quyền|khong co quyen|trưởng nhóm|truong nhom|phó nhóm|pho nhom|khoá chat|khoa chat|chỉ quản trị|chi quan tri|giải tán|giai tan|bị chặn|bi chan|không thể gửi|khong the gui/i;
 
 const gio = () => new Date().toLocaleString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });   // "2026-10-29 08:30:00"
 const homNay = () => gio().slice(0, 10);
@@ -70,7 +78,7 @@ if (process.argv[2] === "nhom") {
   }
   const dangO = new Set(ds.map((g) => g.threadId));
   for (const g of cfg.nhom) {
-    if (!dangO.has(g.id) && !["da_roi", "bo_qua"].includes(g.loai)) g.loai = "da_roi";
+    if (!dangO.has(g.id) && !["da_roi", "bo_qua", "nha_minh"].includes(g.loai)) g.loai = "da_roi";
     console.log(`${dangO.has(g.id) ? " " : "x"} ${g.loai.padEnd(8)} ${g.id}  ${g.ten}${g.khu_vuc?.length ? "  [" + g.khu_vuc.join(", ") + "]" : ""}`);
   }
   ghiJson(FILE_NHOM, cfg);
@@ -80,6 +88,13 @@ if (process.argv[2] === "nhom") {
 
 // ---- một lượt đăng ------------------------------------------------------------------------------
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+if (process.argv.includes("--thu-rieng")) {
+  for (const cum of CUM) {
+    const phong = await phongChoCum(cum, new Set());
+    console.log(`\n===== ${cum.ten}\n${phong.length >= TOI_THIEU ? soanBai(phong, cum) : `(chỉ có ${phong.length} phòng chắc chắn còn trống, sẽ bỏ bài này)`}`);
+  }
+  process.exit(0);
+}
 const cfg = docJson(FILE_NHOM, null);
 if (!cfg) { console.log(`Chưa có ${FILE_NHOM} - chạy "zalo-dang-nhom.mjs nhom" rồi xếp loại nhóm`); process.exit(0); }
 const nhomDang = cfg.nhom.filter((g) => ["thue", "ca_hai"].includes(g.loai) && g.khu_vuc?.length);
@@ -113,6 +128,22 @@ if (THU) {
 }
 const lanCuoi = tt.lanCuoi ? Date.parse(tt.lanCuoi) : 0;
 const chuaDuCach = Date.now() - lanCuoi < CACH_PHUT * 60_000;
+
+// nhóm của Radar đi trước: tới khung giờ thì lượt này dành cho nó, nhóm khác chờ lượt sau
+if (!THU && !chuaDuCach) {
+  for (const g of cfg.nhom.filter((x) => x.loai === "nha_minh")) {
+    const r = ((tt.rieng ??= {})[g.id] ??= { ngay: "", xong: [], bai: [], thanhVien: {} });
+    if (r.ngay !== homNay()) {
+      r.ngay = homNay();
+      r.xong = [];
+      const so = await demThanhVien(g.id);
+      if (so) r.thanhVien[homNay()] = so;
+      ghiJson(FILE_TT, tt);
+    }
+    const khung = khungDenHan(gioPhut, r.xong, g.gio || GIO_DANG);
+    if (khung) { await dangNhomNha(g, r, khung); process.exit(process.exitCode || 0); }
+  }
+}
 if (!THU && (!toi.length || chuaDuCach || daDangHomNay.size >= TOI_DA_NGAY)) {
   if (tt.ngay) ghiJson(FILE_TT, tt);
   process.exit(0);
@@ -152,7 +183,6 @@ async function phongChoNhom(g) {
   return top.length ? top[Math.floor(Math.random() * top.length)] : null;
 }
 
-const laAnh = (u) => !/\.(mp4|mov|webm|m3u8)(\?|$)/i.test(String(u));
 const maPhong = (id) => "RH" + id.replace(/-/g, "").slice(0, 6).toUpperCase();   // = src/lib/ro-hang.ts
 const trieu = (v) => (v >= 1e6 ? (Math.round(v / 1e5) / 10).toString().replace(".", ",") + " triệu" : Math.round(v / 1e3) + "k");
 
@@ -172,20 +202,93 @@ function noiDung(x) {
   ].filter(Boolean).join("\n");
 }
 
-async function taiAnh(x) {
+/** ds: mỗi phần tử là các địa chỉ thay nhau của MỘT ảnh, lấy cái đầu tiên tải được */
+async function taiAnh(ds) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zalo-dang-"));
   const tep = [];
-  for (const [i, u] of (x.images || []).filter(laAnh).slice(0, 4).entries()) {
-    try {
-      const r = await fetch(u, { signal: AbortSignal.timeout(20_000) });
-      const loai = r.headers.get("content-type") || "";
-      if (!r.ok || !loai.startsWith("image/")) continue;
-      const f = path.join(dir, `${i}.${loai.includes("png") ? "png" : loai.includes("webp") ? "webp" : "jpg"}`);
-      fs.writeFileSync(f, Buffer.from(await r.arrayBuffer()));
-      tep.push(f);
-    } catch { /* ảnh lỗi thì bỏ ảnh đó */ }
+  for (const [i, urls] of ds.entries()) {
+    for (const u of urls) {
+      try {
+        const r = await fetch(u, { signal: AbortSignal.timeout(20_000) });
+        const loai = r.headers.get("content-type") || "";
+        if (!r.ok || !loai.startsWith("image/")) continue;
+        const f = path.join(dir, `${i}.${loai.includes("png") ? "png" : loai.includes("webp") ? "webp" : "jpg"}`);
+        fs.writeFileSync(f, Buffer.from(await r.arrayBuffer()));
+        tep.push(f);
+        break;
+      } catch { /* ảnh lỗi thì thử ảnh kế */ }
+    }
   }
   return { dir, tep };
+}
+
+/** Gửi một bài kèm ảnh. Trả null khi xong, hoặc câu báo lỗi */
+async function guiNhom(id, chu, { dir, tep }) {
+  try {
+    const out = tep.length
+      ? await cli(["msg", "send-image", "-t", "1", "-m", chu, id, ...tep])
+      : await cli(["msg", "send", "-t", "1", id, chu]);
+    return out.includes("✗") || !out.includes("{") ? out.replace(/\u001b\[[0-9;]*m/g, "").trim().slice(0, 300) || "CLI không trả kết quả" : null;
+  } catch (e) {
+    return e.message.slice(0, 300);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function dungDang24h(ten, loi) {
+  tt.tamDungDen = new Date(Date.now() + 24 * 3600_000).toLocaleString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+  tt.lyDo = `gửi vào "${ten}" lỗi: ${loi}`;
+  ghiJson(FILE_TT, tt);
+  console.error(`[${bayGio}] LỖI ${tt.lyDo} -> dừng đăng 24 giờ`);
+  await baoTelegram(`⚠️ Bot Zalo Radar dừng đăng nhóm 24 giờ.\nNhóm: ${ten}\nLỗi: ${loi}\nBot đọc tin vẫn chạy. Kiểm tra acc clone có bị Zalo hạn chế không.`);
+}
+
+// ---- nhóm của Radar ------------------------------------------------------------------------------
+async function phongChoCum(cum, daDang) {
+  const { data, error } = await sb.from("listings")
+    .select("id,price_vnd,area_m2,address,ward,district,images,specs,status,source_post_id")
+    .eq("source", "ro_hang").eq("status", "published").eq("deal", "cho_thue").in("kind", ["phong_tro", "can_ho"]).in("district", cum.quan)
+    .order("first_seen_at", { ascending: false }).limit(150);
+  if (error) throw new Error(error.message);
+  const lucQuetEvo = () => { try { return fs.statSync("crawler/private/evohome.json").mtimeMs; } catch { return null; } };
+  return chonPhong(data, {
+    daDang,
+    kiem: async (tin) => {
+      const { data: roHang } = await sb.from("listing_ro_hang").select("partner,raw").eq("listing_id", tin.id).maybeSingle();
+      return kiemConPhong({ tin, roHang }, { lucQuetEvo });
+    },
+  });
+}
+
+async function demThanhVien(id) {
+  try { return Number((await cli(["group", "info", id])).match(/"totalMember"\s*:\s*(\d+)/)?.[1]) || null; } catch { return null; }
+}
+
+async function dangNhomNha(g, r, khung) {
+  const cum = chonCum(r.bai);
+  const phong = await phongChoCum(cum, new Set((tt.daDang[g.id] || []).map((x) => x.id)));
+  // ghi cả khi bỏ bài: khung này không thử lại, lần sau tới lượt cụm khác
+  r.xong.push(khung);
+  r.bai = [{ cum: cum.ten, luc: bayGio }, ...r.bai].slice(0, 60);
+  if (phong.length < TOI_THIEU) {
+    ghiJson(FILE_TT, tt);
+    console.log(`[${bayGio}] ${g.ten}: cụm ${cum.ten} chỉ có ${phong.length} phòng chắc chắn còn trống - bỏ bài ${khung}`);
+    return;
+  }
+  const loi = await guiNhom(g.id, soanBai(phong, cum), await taiAnh(phong.map((x) => x.images.filter(laAnh).slice(0, 3))));
+  if (loi && loiNhomRoi.test(loi)) {
+    ghiJson(FILE_TT, tt);
+    console.error(`[${bayGio}] LỖI nhóm của Radar "${g.ten}": ${loi}`);
+    await baoTelegram(`⚠️ Không đăng được vào nhóm của Radar "${g.ten}".\nLỗi: ${loi}\nXem nick bot còn là trưởng nhóm không.`);
+    process.exitCode = 1;
+    return;
+  }
+  if (loi) { await dungDang24h(g.ten, loi); process.exitCode = 1; return; }
+  tt.lanCuoi = new Date().toISOString();
+  tt.daDang[g.id] = [...phong.map((x) => ({ id: x.id, luc: bayGio })), ...(tt.daDang[g.id] || [])].slice(0, 1500);
+  ghiJson(FILE_TT, tt);
+  console.log(`[${bayGio}] ✓ ${g.ten} ← bài ${khung}, cụm ${cum.ten}, ${phong.length} phòng`);
 }
 
 if (THU) {
@@ -206,20 +309,9 @@ if (!x) {
   ghiJson(FILE_TT, tt);
   process.exit(0);
 }
-const { dir, tep } = await taiAnh(x);
-let out = "", loi = null;
-try {
-  out = tep.length
-    ? await cli(["msg", "send-image", "-t", "1", "-m", noiDung(x), g.id, ...tep])
-    : await cli(["msg", "send", "-t", "1", g.id, noiDung(x)]);
-  if (out.includes("✗") || !out.includes("{")) loi = out.replace(/\u001b\[[0-9;]*m/g, "").trim().slice(0, 300) || "CLI không trả kết quả";
-} catch (e) {
-  loi = e.message.slice(0, 300);
-} finally {
-  fs.rmSync(dir, { recursive: true, force: true });
-}
+const anh = await taiAnh((x.images || []).filter(laAnh).slice(0, 4).map((u) => [u]));
+const loi = await guiNhom(g.id, noiDung(x), anh);
 
-const loiNhomRoi = /không tồn tại|khong ton tai|không có quyền|khong co quyen|trưởng nhóm|truong nhom|phó nhóm|pho nhom|khoá chat|khoa chat|chỉ quản trị|chi quan tri|giải tán|giai tan|bị chặn|bi chan|không thể gửi|khong the gui/i;
 if (loi && loiNhomRoi.test(loi)) {
   g.loai = "da_roi";
   ghiJson(FILE_NHOM, cfg);
@@ -229,11 +321,7 @@ if (loi && loiNhomRoi.test(loi)) {
   process.exit(0);
 }
 if (loi) {
-  tt.tamDungDen = new Date(Date.now() + 24 * 3600_000).toLocaleString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
-  tt.lyDo = `gửi vào "${g.ten}" lỗi: ${loi}`;
-  ghiJson(FILE_TT, tt);
-  console.error(`[${bayGio}] LỖI ${tt.lyDo} -> dừng đăng 24 giờ`);
-  await baoTelegram(`⚠️ Bot Zalo Radar dừng đăng nhóm 24 giờ.\nNhóm: ${g.ten}\nLỗi: ${loi}\nBot đọc tin vẫn chạy. Kiểm tra acc clone có bị Zalo hạn chế không.`);
+  await dungDang24h(g.ten, loi);
   process.exit(1);
 }
 
@@ -241,4 +329,4 @@ tt.homNay = [...daDangHomNay, g.id];
 tt.lanCuoi = new Date().toISOString();
 tt.daDang[g.id] = [{ id: x.id, luc: bayGio }, ...(tt.daDang[g.id] || [])].slice(0, 300);
 ghiJson(FILE_TT, tt);
-console.log(`[${bayGio}] ✓ ${g.ten} ← ${maPhong(x.id)} ${x.title} (${tep.length} ảnh) · hôm nay ${tt.homNay.length}/${Math.min(nhomDang.length, TOI_DA_NGAY)}`);
+console.log(`[${bayGio}] ✓ ${g.ten} ← ${maPhong(x.id)} ${x.title} (${anh.tep.length} ảnh) · hôm nay ${tt.homNay.length}/${Math.min(nhomDang.length, TOI_DA_NGAY)}`);
