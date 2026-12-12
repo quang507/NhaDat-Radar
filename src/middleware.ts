@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
-import { phaiChan } from "@/lib/bot";
+import { laGooglebot, phaiChan } from "@/lib/bot";
+import { laTrangTinMoGoogle } from "@/lib/tin-mo-google";
 import { gocWeb } from "@/lib/goc-web";
 
 // 29/10 (Clarity + Search Console): tên miền Vercel tự cấp vẫn mở ra bản sao của cả site và có khách vào
@@ -37,7 +38,14 @@ export async function middleware(request: NextRequest) {
     const dest = qSlug ? `/nha-dat-cho-thue/ho-chi-minh/${qSlug}/phong-tro/duoi-3-trieu` : "/phong-tro-duoi-3-trieu";
     return NextResponse.redirect(new URL(dest, gocWeb(request)), 301);
   }
-  return await updateSession(request);
+  const response = await updateSession(request);
+  // next.config đặt X-Robots-Tag: noindex cho MỌI trang tin; header đặt ở middleware ghi đè nó, chỉ cho tin trong danh sách mở thử.
+  if (laTrangTinMoGoogle(request.nextUrl.pathname)) {
+    response.headers.set("X-Robots-Tag", "all");
+    // đếm lượt Googlebot tới máy chủ (web.log) để theo dõi tuần thử; lượt Cloudflare trả từ cache không tới đây
+    if (laGooglebot(request.headers.get("user-agent"))) console.log(`googlebot-tin ${new Date().toISOString()} ${request.nextUrl.pathname}`);
+  }
+  return response;
 }
 
 export const config = {
@@ -52,5 +60,7 @@ export const config = {
         { type: "header", key: "purpose", value: "prefetch" },
       ],
     },
+    // trang tin chạy middleware cả khi prefetch: thiếu thì Cloudflare có thể giữ bản HTML mang noindex của một tin đã mở cho Google
+    { source: "/listings/:path*" },
   ],
 };

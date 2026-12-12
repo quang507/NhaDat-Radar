@@ -64,6 +64,7 @@ import AdSenseBanner from "@/components/AdSenseBanner";
 import GoogleAdSense from "@/components/GoogleAdSense";
 import { layTinTuongTu, type ListingTuongTu } from "@/lib/tuong-tu";
 import { tinWebDuocIndex } from "@/lib/seo-index";
+import { laTinMoGoogle } from "@/lib/tin-mo-google";
 import { tomTatTinWeb, viecCanKiem } from "@/lib/tin-web";
 import { MapPin, ShieldCheck, Building2, AlertTriangle, HelpCircle, MessageSquare, MessageCircle, ChevronLeft } from "lucide-react";
 
@@ -314,7 +315,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // 10/12 (AdSense từ chối vì nội dung ít giá trị): tin web chép từ Chợ Tốt/batdongsan/guland/mogi, phần lớn không có mô tả,
   // chỉ cho lập chỉ mục khi có mô tả đủ dài và có ảnh (lib/seo-index tinWebDuocIndex). Tin Radar, tin người dùng đăng không đổi.
   const laTinWeb = data.source === "crawl" && !docQuyen;
-  const choIndex = laTinWeb
+  // 12/12: tin trong danh sách mở thử luôn index. Bộ chọn đã lấy mỗi toà một phòng, còn "phòng đại diện" bên dưới đổi theo giá.
+  const choIndex = laTinMoGoogle(id) ? true : laTinWeb
     ? tinWebDuocIndex({ description: data.description, soAnh: cleanImages(data.images || []).length })
     : !roHang || !phongDaiDien || phongDaiDien.id === data.id;
   return {

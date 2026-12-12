@@ -1,5 +1,6 @@
 // Phân loại khách theo User-Agent và cổng chặn bot cào (14/11/2026 - Hướng B).
 // Chạy ở cả môi trường Node và Edge (middleware), không import thư viện ngoài.
+import { laTrangTinMoGoogle } from "./tin-mo-google";
 
 export type LoaiKhach = "nguoi" | "xem_truoc" | "bot_cao";
 
@@ -69,6 +70,8 @@ export function phanLoaiKhach(ua: string | null | undefined): LoaiKhach {
   return "nguoi";
 }
 
+export const laGooglebot = (ua: string | null | undefined) => /\bgooglebot\b/i.test(ua || "");
+
 const TIEN_TO_CAM = [
   "/search",
   "/thong-ke",
@@ -90,5 +93,7 @@ export function duongDanCamBot(pathname: string): boolean {
 }
 
 export function phaiChan(ua: string | null | undefined, pathname: string): boolean {
-  return duongDanCamBot(pathname) && phanLoaiKhach(ua) === "bot_cao";
+  if (!duongDanCamBot(pathname) || phanLoaiKhach(ua) !== "bot_cao") return false;
+  // 12/12: riêng Googlebot được vào các tin trong danh sách mở thử (lib/tin-mo-google). UA giả mạo thì cũng chỉ đọc được từng đó trang.
+  return !(laGooglebot(ua) && laTrangTinMoGoogle(pathname));
 }

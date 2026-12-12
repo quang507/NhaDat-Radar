@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/ld";
+import { TIN_MO_GOOGLE } from "@/lib/tin-mo-google";
 
 const SITE = SITE_URL;
 
@@ -12,6 +13,23 @@ const BOT_CHAN = [
   "anthropic-ai", "meta-externalagent", "meta-webindexer", "ImagesiftBot", "Timpibot",
 ];
 
+const CAM = [
+  "/dashboard",
+  "/admin",
+  "/account",
+  "/tin-nhan",
+  "/api/",
+  "/listings/",
+  "/search",
+  "/thong-ke",
+  "/auth",
+  "/yeu-thich",
+  "/agents",
+  "/rh/",
+  "/nha-dat-ban?",
+  "/nha-dat-cho-thue?",
+];
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
@@ -22,22 +40,14 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: [
-          "/dashboard",
-          "/admin",
-          "/account",
-          "/tin-nhan",
-          "/api/",
-          "/listings/",
-          "/search",
-          "/thong-ke",
-          "/auth",
-          "/yeu-thich",
-          "/agents",
-          "/rh/",
-          "/nha-dat-ban?",
-          "/nha-dat-cho-thue?",
-        ],
+        disallow: CAM,
+      },
+      {
+        // Nhóm riêng của Googlebot thay hẳn nhóm "*" nên phải nhắc lại phần cấm. Dòng Allow dài hơn "/listings/" nên thắng
+        // dòng cấm, đúng từng tin trong danh sách mở thử (lib/tin-mo-google).
+        userAgent: "Googlebot",
+        allow: ["/", ...TIN_MO_GOOGLE.map((id) => `/listings/${id}`)],
+        disallow: CAM,
       },
       { userAgent: BOT_CHAN, disallow: "/" },
     ],
