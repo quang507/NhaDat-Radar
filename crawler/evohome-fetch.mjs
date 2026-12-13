@@ -9,6 +9,7 @@
 // File đầu ra có số nhà thật + hoa hồng -> nằm trong crawler/private/ (gitignore).
 import fs from "node:fs";
 import { chromium } from "playwright";
+import { nhanThoiHan } from "./thoi-han-evo.mjs";
 
 const PHONE = process.env.EVOHOME_PHONE, PASS = process.env.EVOHOME_PASSWORD;
 if (!PHONE || !PASS) { console.error("Thiếu EVOHOME_PHONE / EVOHOME_PASSWORD"); process.exit(1); }
@@ -131,13 +132,7 @@ const out = units.map((u) => {
     : u.parkingPrice === "0" || u.parkingPrice === 0
       ? "Miễn phí"
       : "-";
-  const hopDongMin = (() => {
-    const str = String(u.agreementDuration || "").replace(/\(.*?\)/g, "");
-    const nums = (str.match(/\d+/g) || []).map(Number).filter((n) => n >= 1 && n <= 36);
-    if (!nums.length) return "-";
-    const min = Math.min(...nums), max = Math.max(...nums);
-    return min === max ? `${min} tháng` : `Từ ${min} tháng`;
-  })();
+  const hopDongMin = nhanThoiHan(u.agreementDuration);
   const soNguoi = u.room_maxPeoples ? `Tối đa ${u.room_maxPeoples} người` : "-";
   const thuCung = u.room_hasPet === true ? "Được nuôi" : u.room_hasPet === false ? "Không cho nuôi" : "-";
   const gioGiac = u.roomActivityHours === "FREE" || u.room_sharedOwner === false ? "Tự do" : "-";
@@ -163,6 +158,7 @@ const out = units.map((u) => {
     lng: site.longitude ?? null,
     images: (u.mediaFiles || []).map((m) => m.mediaFile?.url).filter(Boolean),
     amenities: [...new Set(ti)],
+    thoi_han_goc: u.agreementDuration || null,   // chữ gốc, chỉ nằm trong file private này để đối chiếu - không lên DB
     specs: {
       "Loại phòng": loai,
       "Số phòng": u.name || "-",
