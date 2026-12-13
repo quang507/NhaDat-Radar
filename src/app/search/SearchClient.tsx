@@ -10,6 +10,7 @@ import { tinLenBanDo } from "@/lib/ban-do-tin";
 import SaveSearchButton from "@/components/SaveSearchButton";
 import ChipLoc from "@/components/ChipLoc";
 import { TIEN_ICH, docTienIch } from "@/lib/tien-ich";
+import { LUA_CHON_HAN, tenThoiHan } from "@/lib/thoi-han";
 import { PROP, shortPrice } from "@/lib/format";
 import { areaPath } from "@/lib/slug";
 import { tinhCuGopVao, MOI_TINH } from "@/lib/sap-nhap";
@@ -82,7 +83,7 @@ function nhanKhoang(min: string, max: string, fmt: (n: number) => string) {
 
 // Mọi ô lọc (URL <-> state). 1/10 thêm: phòng tắm, tiện ích (ti), dự án, tên đường, hình ảnh, khoảng cách (gan + bk)
 const O_LOC = ["q", "deal", "kind", "province", "district", "ward", "priceMin", "priceMax", "areaMin", "areaMax",
-  "bedrooms", "bathrooms", "legal", "direction", "ti", "project", "street", "anh", "gan", "bk", "gan_ten", "agent"] as const;
+  "bedrooms", "bathrooms", "legal", "direction", "ti", "project", "street", "anh", "gan", "bk", "gan_ten", "agent", "han"] as const;
 type BoLoc = Record<(typeof O_LOC)[number], string>;
 const tuParams = (p: Record<string, string | undefined>): BoLoc =>
   Object.fromEntries(O_LOC.map((k) => [k, p[k] || ""])) as BoLoc;
@@ -196,7 +197,7 @@ export default function SearchClient({
   useDongBangBack(showFilter, () => setShowFilter(false));
   // số bộ lọc ĐANG ÁP (theo URL) - badge "Lọc (n)"
   // khoảng giá / diện tích tính 1 bộ lọc dù có cả 2 đầu
-  const soLoc = [goc.province, goc.district, goc.ward, goc.kind, goc.priceMin || goc.priceMax, goc.areaMin || goc.areaMax, goc.bedrooms, goc.bathrooms, goc.legal, goc.direction, goc.anh, goc.gan, goc.project, goc.street, own ? "1" : ""].filter(Boolean).length + docTienIch(goc.ti).length;
+  const soLoc = [goc.province, goc.district, goc.ward, goc.kind, goc.priceMin || goc.priceMax, goc.areaMin || goc.areaMax, goc.bedrooms, goc.bathrooms, goc.legal, goc.direction, goc.anh, goc.gan, goc.project, goc.street, goc.han, own ? "1" : ""].filter(Boolean).length + docTienIch(goc.ti).length;
   const khoangGia = goc.deal === "cho_thue" ? KHOANG_GIA_THUE : KHOANG_GIA_BAN;
   const giaDangAp = goc.priceMin || goc.priceMax ? `${goc.priceMin}-${goc.priceMax}` : "";
   const dtDangAp = goc.areaMin || goc.areaMax ? `${goc.areaMin}-${goc.areaMax}` : "";
@@ -218,6 +219,8 @@ export default function SearchClient({
   );
 
   function push(next: Record<string, string>) {
+    // thời hạn thuê: chuyển sang mua bán thì bỏ, chưa chọn nhu cầu thì là tìm thuê
+    if (next.han) next = next.deal === "ban" ? { ...next, han: "" } : { ...next, deal: "cho_thue" };
     // Chưa chọn Bán/Thuê thì UI khoảng giá đang hiển thị thang TỶ (bán) nhưng truy vấn lại
     // gộp cả hai loại -> "Dưới 500 triệu" kéo nguyên kho tin thuê 3-100tr/tháng vào kết quả.
     // Lọc giá ở trạng thái đó nghĩa là đang tìm MUA -> ép deal=ban cho khớp thang đã hiện.
@@ -473,6 +476,10 @@ export default function SearchClient({
             options={giaDangAp && !khoangGia.some(([v]) => v === giaDangAp) ? [...khoangGia, [giaDangAp, nhanGia]] : khoangGia}
             value={giaDangAp}
             onChange={(v) => { const [a, b] = tachKhoang(v); push({ ...goc, priceMin: a, priceMax: b }); }} />
+          {choThue && (
+            <ChipLoc label="Mọi thời hạn thuê" options={[["", "Mọi thời hạn thuê"], ...LUA_CHON_HAN]} value={goc.han}
+              onChange={(v) => push({ ...goc, han: v })} />
+          )}
           {nhanGia && (
             <span className="flex items-center gap-1.5 text-xs text-[var(--ink-soft)]">
               1 mức giá
@@ -699,6 +706,12 @@ export default function SearchClient({
                     <input className={o(f.areaMax)} type="number" min={0} value={f.areaMax} onChange={set("areaMax")} placeholder="Diện tích đến (m²)" />
                   </div>
                 </section>
+                {f.deal !== "ban" && (
+                  <section>
+                    <h3 className={TIEU_DE}>THỜI HẠN THUÊ</h3>
+                    <NhomNut opts={LUA_CHON_HAN} value={f.han} onChange={(v) => setF((s) => ({ ...s, han: v }))} />
+                  </section>
+                )}
                 <section>
                   <h3 className={TIEU_DE}>HÌNH ẢNH</h3>
                   <select className={o(f.anh)} value={f.anh} onChange={set("anh")} aria-label="Hình ảnh">
@@ -780,6 +793,7 @@ export default function SearchClient({
               {nhanDt && chipDangAp(nhanDt, "Bỏ lọc diện tích", () => push({ ...goc, areaMin: "", areaMax: "" }))}
               {goc.project && chipDangAp(duAn.find((d) => d.id === goc.project)?.name || "Dự án", "Bỏ lọc dự án", () => push({ ...goc, project: "" }))}
               {goc.street && chipDangAp(goc.street, "Bỏ lọc tên đường", () => push({ ...goc, street: "" }))}
+              {goc.han && chipDangAp(tenThoiHan(goc.han), "Bỏ lọc thời hạn thuê", () => push({ ...goc, han: "" }))}
               {docTienIch(goc.ti).map((t) => chipDangAp(t.ten, `Bỏ lọc ${t.ten}`, () => push({ ...goc, ti: doiTi(goc.ti, t.k) }), t.k))}
               {/* 3/11 (UX audit #10): badge "Lọc (n)" đếm cả các lọc dưới đây nhưng trước không có chip -> báo 3, thấy 2 */}
               {goc.kind && chipDangAp(goc.kind.split(",").map((k) => (PROP as Record<string, string>)[k] || k).join(", "), "Bỏ lọc loại nhà đất", () => push({ ...goc, kind: "" }))}

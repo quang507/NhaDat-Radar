@@ -13,6 +13,7 @@ import SearchClient, { type DieuHuong } from "./SearchClient";
 import { cheSoTin } from "@/lib/doc-quyen";
 import { oTronRoHang, xepTheoThuTu, khoangIdTuMa } from "@/lib/ro-hang";
 import { khoaLocTienIch } from "@/lib/tien-ich";
+import { gomIdThoiHan, mauThoiHan } from "@/lib/thoi-han";
 import { bocTruyVanBDS } from "@/lib/boc-truy-van";
 
 // /search là công cụ lọc tương tác: luôn noindex (trang khu vực & hub /nha-dat-ban, /nha-dat-cho-thue là bản để Google index).
@@ -95,7 +96,11 @@ const khongDau = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "
 // cùng bộ lọc. Ném lỗi để không lưu cache; SearchPage bắt lại, hiện rỗng đúng 1 lượt rồi lượt sau truy vấn lại.
 const neuLoi = (...loi: unknown[]) => { const e = loi.find(Boolean); if (e) throw e; };
 
-const KHOA_LOC = ["page", "deal", "kind", "province", "district", "ward", "priceMin", "priceMax", "areaMin", "areaMax", "bedrooms", "bathrooms", "ti", "project", "street", "anh", "gan", "bk", "q", "sort", "own", "legal", "direction", "newAddr", "agent", "gan_ten"] as const;
+const KHOA_LOC = ["page", "deal", "kind", "province", "district", "ward", "priceMin", "priceMax", "areaMin", "areaMax", "bedrooms", "bathrooms", "ti", "project", "street", "anh", "gan", "bk", "q", "sort", "own", "legal", "direction", "newAddr", "agent", "gan_ten", "han"] as const;
+// Không gắn tag "listings": mỗi lượt quét xả tag là khách kế tiếp phải chờ gom lại. Hết giờ thì trả bản cũ rồi gom ngầm;
+// tin đã gỡ không lọt ra vì truy vấn chính vẫn lọc status = published.
+const layIdThoiHan = unstable_cache(() => gomIdThoiHan(createAnonClient()), ["id-thoi-han-v1"], { revalidate: 3600 });
+
 const timKiemCoCache = unstable_cache(
   async (sp: Record<string, string | undefined>) => {
   // Bóc tách câu tìm kiếm tự nhiên nếu người dùng gõ cả câu vào ô q
@@ -119,6 +124,7 @@ const timKiemCoCache = unstable_cache(
   // URL có lọc giá mà không có deal (dán tay / link cũ): suyDeal (< 200 triệu = thuê, còn lại thang tỷ)
   const deal = suyDeal(sp.deal, boc?.loc.deal, priceMin, priceMax);
   const supabase = createAnonClient();
+  const idHan = mauThoiHan(sp.han) ? (await layIdThoiHan())[sp.han!] : null;
 
   // Làm sạch input trước khi đưa vào ilike/or của PostgREST: %/_ là wildcard, ",()" phá cú pháp .or() (audit 16/8: province/district/ward từng đưa thẳng)
   const clean = (s: string) => s.replace(/[%_*,()]/g, " ").replace(/\s+/g, " ").trim();
@@ -184,6 +190,7 @@ const timKiemCoCache = unstable_cache(
     // 17/11: tra cột tien_ich_tim do DB tự tính (migration 045) thay cho 8 ilike trên mô tả mỗi tiện ích
     const khoaTi = khoaLocTienIch(ti);
     if (khoaTi.length) query = query.contains("tien_ich_tim", khoaTi);
+    if (idHan) query = query.in("id", idHan);
     if (project && /^[0-9a-f-]{36}$/i.test(project)) query = query.eq("project_id", project);
     if (street && clean(street)) query = query.ilike("address", `%${clean(street)}%`);
     if (anh === "co") query = query.neq("images", "{}");
@@ -299,6 +306,9 @@ export default async function SearchPage({
   // 3/11: chưa chọn khu vực -> lọc sẵn TP.HCM; province=all là khách đã bỏ lọc tỉnh (xem cả nước)
   if (sp.province === MOI_TINH) delete sp.province;
   else if (!["province", "district", "ward", "q", "gan", "project", "street"].some((k) => sp[k])) sp.province = TINH_MAC_DINH;
+  // thời hạn thuê chỉ có nghĩa với tin cho thuê: đang xem mua bán hoặc giá trị lạ -> bỏ, chưa chọn nhu cầu -> cho thuê
+  if (!mauThoiHan(sp.han) || sp.deal === "ban") delete sp.han;
+  else sp.deal = "cho_thue";
   const { kind, province, district } = sp;
   // cùng luật suyDeal với truy vấn (kể cả deal bóc từ câu gõ ở ô q) -> client không hiện "Mua" khi đang ra tin thuê
   const bocQ = sp.q ? bocTruyVanBDS(sp.q) : null;
